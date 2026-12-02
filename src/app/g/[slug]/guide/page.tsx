@@ -291,8 +291,24 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
             group added a How to pay note, it shows on Home and on your bill link whenever you owe something.
           </Faq>
           <Faq q="Why do I owe this person that much?">
-            On Home, tap why? next to their name. You see what is directly between you two, every expense, meal and
-            payment behind it, and whether part of the amount was moved there to keep the number of payments small.
+            On Home, tap why? next to their name. You see what is directly between you two and what makes it, which
+            amounts are still open (payments pay off the oldest first), every expense, meal and payment with the balance
+            after it, and, when part of the amount was moved there to keep payments few, exactly who it came through.
+          </Faq>
+          <Faq q="Can I see my history with someone I've already settled with?">
+            Yes. Home › You and everyone lists everyone you&apos;ve shared with, including people you&apos;re all square
+            with. Tap a person for everything between you two, and a CSV of it. People without the app get the same from
+            the bill link in their SMS: How it adds up, next to each person.
+          </Faq>
+          <Faq q="How do I see what's still open, what's settled, and with whom?">
+            Home › Reports shows your week or month: every expense, meal and SMS fee with your share, who paid, and whether it
+            is settled or still open (and with whom), your payments, and what to settle now. Switch to Whole group for
+            everything the group spent. Download PDF saves either one as a PDF.
+          </Faq>
+          <Faq q="Will I get my report by SMS?">
+            If your group turns it on, everyone who had something that week gets an SMS with a link to their own weekly
+            report (and a PDF), and another one on the last day of the month for the whole month. No app or login needed,
+            and no SMS fee is added for these.
           </Faq>
           <Faq q="Can I get my history into Excel?">
             Yes. Account › History has a CSV download of everything that involves you. Insights has one for all of the

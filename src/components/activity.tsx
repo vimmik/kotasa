@@ -9,9 +9,9 @@ import { PAID_PART, rs, type LedgerRow } from "@/lib/types";
  * share", "Mahesh's share"…), which reads like the same cake three times, so lines of one expense
  * (and its paid-part lines) are shown together with their total for `me`.
  */
-type Item = { key: string; rows: LedgerRow[]; net: number };
+export type Item = { key: string; rows: LedgerRow[]; net: number };
 
-function group(rows: LedgerRow[], me: string): Item[] {
+export function groupItems(rows: LedgerRow[], me: string): Item[] {
   const items = new Map<string, Item>();
   for (const r of rows) {
     // Meal lines are one order each; only expenses have several lines under one id.
@@ -31,7 +31,7 @@ function people(names: string[]) {
   return `${names.slice(0, 2).join(", ")} & ${names.length - 2} others`;
 }
 
-function describe(it: Item, me: string, name: (id: string) => string) {
+export function describeItem(it: Item, me: string, name: (id: string) => string) {
   const row = it.rows[0];
   const iOwe = row.debtor === me;
   const other = name(iOwe ? row.creditor : row.debtor);
@@ -60,7 +60,7 @@ function describe(it: Item, me: string, name: (id: string) => string) {
   }
 }
 
-function Icon({ row, me }: { row: LedgerRow; me: string }) {
+export function ActivityIcon({ row, me }: { row: LedgerRow; me: string }) {
   if (row.source === "meal") return <CategoryIcon icon="fork-knife" />;
   if (row.source === "sms")
     return (
@@ -102,15 +102,15 @@ export function ActivityList({
   max?: number;
 }) {
   const name = (id: string) => names.get(id)?.split(" ")[0] ?? "Someone";
-  const items = group(rows, me).slice(0, max);
+  const items = groupItems(rows, me).slice(0, max);
   return (
     <ul className="divide-y divide-line">
       {items.map((it) => {
         const r = it.rows[0];
-        const d = describe(it, me, name);
+        const d = describeItem(it, me, name);
         const body = (
           <div className="flex items-center gap-3 py-3">
-            {r.source === "expense" ? <CategoryIcon icon={icons[r.ref_id]} /> : <Icon row={r} me={me} />}
+            {r.source === "expense" ? <CategoryIcon icon={icons[r.ref_id]} /> : <ActivityIcon row={r} me={me} />}
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{d.title}</p>
               <p className="truncate text-xs text-muted">

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { PaperPlaneTilt } from "@phosphor-icons/react/ssr";
-import { sendSmsNow, sendSmsTest } from "@/app/actions/admin";
+import { sendReportSmsNow, sendSmsNow, sendSmsTest } from "@/app/actions/admin";
 import { ConfirmButton, FormMessage, SubmitButton } from "@/components/ui";
 import { OrgField } from "@/components/org-field";
 
@@ -57,6 +57,28 @@ export function SmsTestForm({ phone }: { phone: string | null }) {
           <PaperPlaneTilt size={16} aria-hidden="true" /> Send test
         </SubmitButton>
       </div>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+/** Send this week's or this month's report SMS now (one per person per period, no fee). */
+export function ReportSmsForm({ kind, due, label }: { kind: "weekly" | "monthly"; due: number; label: string }) {
+  const [state, action] = useActionState(sendReportSmsNow, null);
+  if (due === 0) return <p className="text-sm text-muted">Nobody is due the {label} right now.</p>;
+  return (
+    <form action={action} className="space-y-2">
+      <OrgField />
+      <input type="hidden" name="kind" value={kind} />
+      <ConfirmButton
+        className="btn-ghost"
+        pendingText="Sending…"
+        title={`Send the ${label} now?`}
+        message={() => `It goes to ${due} ${due === 1 ? "person" : "people"} who haven't had it yet. No SMS fee is added.`}
+        confirmText="Send now"
+      >
+        <PaperPlaneTilt size={16} aria-hidden="true" /> Send {label} now ({due})
+      </ConfirmButton>
       <FormMessage state={state} />
     </form>
   );

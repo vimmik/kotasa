@@ -9,8 +9,9 @@ import { keyify } from "@/lib/org-config";
 import { orgDb } from "@/lib/org-db";
 import { isPermission } from "@/lib/permissions";
 import { isValidPin, normalizePhone } from "@/lib/phone";
+import { hasReportSettings, sendReportSms } from "@/lib/report-sms";
 import { sendTestSms, sendWeeklySms } from "@/lib/sms";
-import { isValidDate, weekStart } from "@/lib/time";
+import { isValidDate, todayColombo, weekStart } from "@/lib/time";
 import { CATEGORY_ICON_NAMES, round2, type ActionState, type Member, type Role } from "@/lib/types";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -272,6 +273,25 @@ export async function sendSmsNow(_: ActionState, f: FormData): Promise<ActionSta
   return s.failed || s.capped ? { error: parts.join(", ") } : { ok: true, message: parts.join(", ") || "Nothing to send" };
 }
 
+/** Send this week's (or this month's) report SMS now to everyone due one. No fee; one per person per period. */
+export async function sendReportSmsNow(_: ActionState, f: FormData): Promise<ActionState> {
+  const ctx = await requireMemberFromForm(f);
+  if (!can(ctx, "sms.send")) return denied("send SMS");
+  if (!hasReportSettings(ctx.settings)) return { error: "Report SMS needs the latest database update. Try again after the next deploy." };
+  const kind = str(f, "kind");
+  if (kind !== "weekly" && kind !== "monthly") return { error: "Pick the weekly or the monthly report" };
+  const s = await sendReportSms({ group: ctx, kind, date: todayColombo(), trigger: "manual" });
+  refresh();
+  const parts = [
+    s.sent && `${s.sent} sent`,
+    s.dryRun && `${s.dryRun} dry run (SMS is off in Settings)`,
+    s.failed && `${s.failed} failed`,
+    s.skipped && `${s.skipped} skipped (already sent, or no mobile number)`,
+    s.capped && `${s.capped} not sent (monthly SMS limit reached)`,
+  ].filter(Boolean);
+  return s.failed || s.capped ? { error: parts.join(", ") } : { ok: true, message: parts.join(", ") || "Nobody had anything this period" };
+}
+
 /** Sends a test SMS to the admin's own number only, so nobody else can be messaged from here. */
 export async function sendSmsTest(_: ActionState, f: FormData): Promise<ActionState> {
   const ctx = await requireMemberFromForm(f);
@@ -341,7 +361,22 @@ export async function saveBilling(_: ActionState, f: FormData): Promise<ActionSt
     if (!data) return { error: "The collector must be an active member" };
   }
   const payNote = str(f, "pay_note").slice(0, 300) || null;
+  const reportDay = Number(str(f, "report_weekday") || 6);
+  const reportHour = Number(str(f, "report_hour") || 18);
+  if (hasReportSettings(ctx.settings)) {
+    if (!(reportDay >= 1 && reportDay <= 7)) return { error: "Pick the day for the weekly report" };
+    if (!(Number.isInteger(reportHour) && reportHour >= 0 && reportHour <= 23)) return { error: "Report hour must be 0–23" };
+  }
   const { error } = await orgDb(ctx.org.id).update("org_settings", {
+    // Only once the 20261202 columns exist (the fields are shown only then).
+    ...(hasReportSettings(ctx.settings)
+      ? {
+          report_weekly: f.get("report_weekly") === "on",
+          report_monthly: f.get("report_monthly") === "on",
+          report_weekday: reportDay,
+          report_hour: reportHour,
+        }
+      : {}),
     // Only once the 20261024 column exists (the field is shown only then).
     ...(ctx.settings.pay_note !== undefined ? { pay_note: payNote } : {}),
     // Only once the 20261112 columns exist (the fields are shown only then).

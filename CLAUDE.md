@@ -37,6 +37,11 @@ Product decisions Kavi made (don't change without asking):
   (`org_settings.sms_frequency`, `billing_monthday`, 20261112). Scheduled + admin can send manually earlier.
   Scheduled run skips people already sent that period. An SMS fee is added to each person's bill at most once a
   week (whatever the frequency), owed to the collector.
+- **Report SMS** (Kavi, 2026-12-02, migration 20261202): separate from the balance SMS. Weekly (`report_weekday`,
+  default Saturday, from `report_hour` 18) and on the last day of each month, to everyone with activity in that period,
+  a link to `/b/<token>/report`. **No SMS fee** for these (monthly: Kavi's call; weekly: same, to be confirmed). One per
+  person per period (`report_sms_logs`, unique index), counted in `sms_monthly_cap`. Off by default per group
+  (Settings › Bill and SMS); only for groups with SMS on. lib/report-sms.ts, sent by the hourly cron, or Admin › SMS.
 - **Bank details:** a person's `profiles.pay_details` (all groups) or `members.pay_details` (one group, overrides).
   Shown only to people who owe them: Home, settle page, bill link, and in `{owe_lines}` of the SMS
   (`payDetailsFor`, lib/pay-details.ts). Edited in Me › Settings and the group's Account page. An admin
@@ -136,9 +141,20 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              knowing"), six months of trend, by category (your share / everyone else), by weekday,
                              who paid, biggest. Expenses + meal orders; not balances, payments or SMS fees.
                              View = components/insights-view.tsx
+  report/                    Reports (Home): my statement for a week or month (?week=|?month=, ?show=open|settled):
+                             my share, who paid, settled/open per item and with whom (FIFO per person), payments, to
+                             settle now, all-time open amounts (lib/statement.ts, components/statement-view.tsx).
+                             ?scope=group = whole group (lib/group-report.ts): expenses for every member, balances and
+                             payments only with canSeeOverview. "Download PDF" = window.print(); @media print in
+                             globals.css forces light tokens (Kavi chose print-to-PDF over a PDF library, 2026-12-02)
+  with/                      "You and everyone" (Home): everyone you have lines with, to settle now + all square
+                             (getCounterparts), so history with settled people stays reachable (components/people-balances.tsx)
   with/[id]/                 "why do I owe X this much?" (Home › why?): amount to settle (getPairs), what is directly
-                             between the two (getDirectBalance = pair_balances), the difference explained (fewest
-                             payments / closed books), every line between them (getLedgerBetween)
+                             between the two (pair_balances) with totals by kind, the difference explained as chains
+                             ("sahiru -> PRAMILA -> you became sahiru -> you", explainMoves), what is still open (oldest
+                             paid first, walkEntries), every entry with its balance after (getAllBetween, all time),
+                             CSV (export ?type=with&id=). lib/between.ts = pure maths, components/between-view.tsx = view,
+                             shared with the public b/[token]/with/[id]
   export/route.ts            CSV downloads: ?type=history (my lines, all time), ?type=expenses&month=YYYY-MM
                              (lib/export.ts; lib/csv.ts toCsv guards against spreadsheet formulas)
   account/                   profile, theme, PIN, bill link, history (+ CSV), leave group
@@ -149,7 +165,9 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              overview = the group's dashboard (lib/overview.ts): still to settle, who owes / is
                              owed + last payment, "Needs attention", who pays whom, spending trend. Open to
                              sms.send, books.close or settle.record_any (people who already see every balance)
-src/app/b/[token]/           PUBLIC read-only bill for one member (from SMS), noindex
+src/app/b/[token]/           PUBLIC read-only bill for one member (from SMS), noindex. report/ = the same statement
+                             (link in the report SMS). "How it adds up" next to each person
+                             and the all-square list open b/[token]/with/[id] (same BetweenView, no expense links)
 src/app/auth/callback/       Google: linked login -> done; else profile by verified email + claim invited members.
                              A signed `kotasa_link` cookie (Me › Settings "Connect Google") links it to that profile
                              Logins: Me › Settings "Sign-in" card sets number + PIN or connects Google. A Google

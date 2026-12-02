@@ -438,6 +438,37 @@ p {
 }
 
 @media print {
+  /* Paper is always light, whatever the theme. */
+  :root,
+  :root[data-theme="dark"],
+  :root:not([data-theme="light"]) {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f2f5f3;
+    --ink: #10201b;
+    --muted: #5d6d67;
+    --line: #e1e8e4;
+    --brand: #0e7c66;
+    --brand-ink: #ffffff;
+    --brand-soft: #e2f3ee;
+    --brand-strong: #0a5f4e;
+    --amber-soft: #fdf1df;
+    --amber-ink: #8a5208;
+    --danger: #c2412d;
+    --danger-soft: #fbe8e4;
+    --info-soft: #e7eefb;
+    --info-ink: #24508f;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .stagger > * {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
   .no-print,
   .ambient {
     display: none !important;
@@ -451,5 +482,10 @@ p {
     border: none;
     box-shadow: none;
     padding: 0;
+  }
+  /* Reports keep a light frame around each block on paper. */
+  .report .card {
+    border: 1px solid var(--line);
+    padding: 0.5rem 0.875rem;
   }
 }

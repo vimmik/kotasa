@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BellRinging, BookOpenText, ChartBar, CheckCircle, Clock, ForkKnife, PaperPlaneTilt } from "@phosphor-icons/react/ssr";
+import { ArrowRight, BellRinging, BookOpenText, ChartBar, CheckCircle, Clock, FileText, ForkKnife, PaperPlaneTilt, UsersThree } from "@phosphor-icons/react/ssr";
 import { can, requireMember } from "@/lib/auth";
 import { appUrl, BRAND } from "@/lib/brand";
 import { canDecide, confirmerFor, getClaims } from "@/lib/claims";
@@ -215,6 +215,28 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
           )}
         </div>
       )}
+
+      <Link href={`${base}/with`} className="card-link flex items-center gap-3">
+        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-info-soft text-info-ink">
+          <UsersThree size={18} weight="duotone" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">You and everyone</p>
+          <p className="truncate text-sm text-muted">How each balance adds up, and history with people you&apos;re square with</p>
+        </div>
+        <ArrowRight size={18} className="text-muted" aria-hidden="true" />
+      </Link>
+
+      <Link href={`${base}/report`} className="card-link flex items-center gap-3">
+        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-strong">
+          <FileText size={18} weight="duotone" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Reports</p>
+          <p className="truncate text-sm text-muted">Your week or month: what&apos;s open, what&apos;s settled, with whom · PDF</p>
+        </div>
+        <ArrowRight size={18} className="text-muted" aria-hidden="true" />
+      </Link>
 
       {meals && (
       <Link href={`${base}/meals`} className="card-link flex items-center gap-3">

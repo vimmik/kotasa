@@ -147,10 +147,10 @@ export function FormMessage({ state }: { state: ActionState }) {
   return null;
 }
 
-export function PrintButton() {
+export function PrintButton({ label = "Print", className = "btn-ghost" }: { label?: string; className?: string }) {
   return (
-    <button type="button" className="btn-ghost no-print" onClick={() => window.print()}>
-      <Printer size={16} aria-hidden="true" /> Print
+    <button type="button" className={`${className} no-print`} onClick={() => window.print()}>
+      <Printer size={16} aria-hidden="true" /> {label}
     </button>
   );
 }
