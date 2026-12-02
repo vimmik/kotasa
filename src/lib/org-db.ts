@@ -23,6 +23,7 @@ type OrgTable =
   | "settlements"
   | "settlement_claims"
   | "sms_logs"
+  | "report_sms_logs"
   | "receipt_scans"
   | "org_closings"
   | "org_closing_balances"

@@ -63,7 +63,7 @@ export function PayTo({ details, prefix = "Pay to:", className = "" }: { details
       </span>
       <button
         type="button"
-        className="-my-1 inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 font-semibold text-brand hover:bg-brand-soft"
+        className="no-print -my-1 inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 font-semibold text-brand hover:bg-brand-soft"
         aria-label={number ? `Copy account number ${number}` : "Copy bank details"}
         onClick={async () => {
           try {

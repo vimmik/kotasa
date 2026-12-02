@@ -7,7 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 export function BillShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-2xl px-4 pb-12">
-      <header className="flex h-16 items-center justify-between">
+      <header className="no-print flex h-16 items-center justify-between">
         <Logo href="/login" />
         <ThemeToggle compact />
       </header>

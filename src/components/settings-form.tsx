@@ -281,6 +281,46 @@ export function BillingForm({ s, people }: { s: OrgSettings; people: { id: strin
           <b>Really send SMS.</b> When off, sends are logged as a dry run. Nothing is sent or charged.
         </span>
       </label>
+      {s.report_weekly !== undefined && (
+        <fieldset className="grid gap-4 rounded-xl bg-surface-2 p-3 sm:col-span-3 sm:grid-cols-3">
+          <legend className="sr-only">Report SMS</legend>
+          <div className="sm:col-span-3">
+            <p className="font-semibold">Report SMS</p>
+            <p className="text-xs text-muted">
+              A separate SMS to everyone who had something that week or month, with a link to their own report (all their
+              expenses, what is settled and what is open, and a PDF download). No SMS fee is added for these; they count
+              towards the monthly SMS limit.
+            </p>
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="report_weekly" defaultChecked={s.report_weekly} className="mt-0.5 size-4 accent-[var(--brand)]" />
+            <span>
+              <b>Weekly report</b>
+            </span>
+          </label>
+          <div>
+            <label className="label" htmlFor="report_weekday">Send the weekly report on</label>
+            <select id="report_weekday" name="report_weekday" defaultValue={s.report_weekday ?? 6} className="input">
+              {WEEKDAYS.map((d, i) => (
+                <option key={d} value={i + 1}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="report_hour">From hour (0–23)</label>
+            <input id="report_hour" name="report_hour" type="number" min={0} max={23} defaultValue={s.report_hour ?? 18} className="input" />
+            <p className="mt-1 text-xs text-muted">18 = 6:00 PM, Sri Lanka time.</p>
+          </div>
+          <label className="flex items-start gap-2 text-sm sm:col-span-3">
+            <input type="checkbox" name="report_monthly" defaultChecked={s.report_monthly} className="mt-0.5 size-4 accent-[var(--brand)]" />
+            <span>
+              <b>Month-end report</b>: on the last day of each month, from the same hour, with that month&apos;s report.
+            </span>
+          </label>
+        </fieldset>
+      )}
       {s.pay_note !== undefined && (
         <div className="sm:col-span-3">
           <label className="label" htmlFor="pay_note">How to pay (optional)</label>

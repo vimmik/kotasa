@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CaretRight, PaperPlaneTilt } from "@phosphor-icons/react/ssr";
+import { CaretRight, FileText, PaperPlaneTilt } from "@phosphor-icons/react/ssr";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { memberByViewToken } from "@/lib/accounts";
@@ -111,6 +111,17 @@ async function Bill({ params }: { params: PageProps<"/b/[token]">["params"] }) {
       )}
 
       {payNote && b.totalOwe > 0 && <PayNote note={payNote} />}
+
+      <Link href={`/b/${token}/report`} className="card-link flex items-center gap-3">
+        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-strong">
+          <FileText size={18} weight="duotone" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Your weekly and monthly report</span>
+          <span className="block text-sm text-muted">Every expense, what&apos;s settled and what&apos;s open · download as PDF</span>
+        </span>
+        <CaretRight size={16} className="text-muted" aria-hidden="true" />
+      </Link>
 
       <PeopleBalances people={personLines(me.id, people, b.owes, b.owed, shared)} href={how} only="square" />
 

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { groupsWithAutoClose, groupsWithSmsOn } from "@/lib/accounts";
 import { closeBooks, closedThrough } from "@/lib/closing";
+import { isReportTime, sendReportSms, type ReportRunSummary } from "@/lib/report-sms";
 import { isSmsDay, sendWeeklySms, type SmsRunSummary } from "@/lib/sms";
 import { addDays, isoWeekday, nowColombo, weekStart } from "@/lib/time";
 
@@ -48,5 +49,18 @@ export async function GET(request: NextRequest) {
       results[org.slug] = `error: ${String(e).slice(0, 200)}`;
     }
   }
-  return NextResponse.json({ ok: true, week, groups: results, closed });
+  // Report SMS (weekly and month-end), separate from the balance SMS and without a fee. Each person
+  // gets one per period, so reruns within the day are safe. ?force=1 does not send these.
+  const reports: Record<string, ReportRunSummary | string> = {};
+  for (const group of await groupsWithSmsOn()) {
+    for (const kind of ["weekly", "monthly"] as const) {
+      if (!isReportTime(group.settings, kind, now.date, now.hour)) continue;
+      try {
+        reports[`${group.org.slug}:${kind}`] = await sendReportSms({ group, kind, date: now.date, trigger: "schedule" });
+      } catch (e) {
+        reports[`${group.org.slug}:${kind}`] = `error: ${String(e).slice(0, 200)}`;
+      }
+    }
+  }
+  return NextResponse.json({ ok: true, week, groups: results, closed, reports });
 }

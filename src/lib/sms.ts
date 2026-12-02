@@ -20,7 +20,7 @@ function smsProvider() {
   return process.env.SMS_PROVIDER === "notifylk" ? "notifylk" : "textlk";
 }
 
-function sendSms(to94: string, message: string): Promise<SendResult> {
+export function sendSms(to94: string, message: string): Promise<SendResult> {
   if (message.length > SMS_MAX_CHARS) {
     return Promise.resolve({ ok: false, response: `Message is ${message.length} characters; the limit is ${SMS_MAX_CHARS}` });
   }
@@ -221,14 +221,15 @@ export async function buildWeeklyMessages(weekStart: string, g: SmsGroup): Promi
 
 export type SmsRunSummary = { sent: number; failed: number; dryRun: number; skipped: number; capped: number };
 
-/** SMS actually sent by this group so far this calendar month (Colombo time). */
-async function sentThisMonth(orgId: string) {
+/** SMS actually sent by this group so far this calendar month (Colombo time), report SMS included. */
+export async function sentThisMonth(orgId: string) {
   const monthStart = `${todayColombo().slice(0, 7)}-01T00:00:00+05:30`;
-  const { count } = await orgDb(orgId)
-    .select("sms_logs", "id", { count: "exact", head: true })
-    .eq("status", "sent")
-    .gte("created_at", monthStart);
-  return count ?? 0;
+  const [{ count }, reports] = await Promise.all([
+    orgDb(orgId).select("sms_logs", "id", { count: "exact", head: true }).eq("status", "sent").gte("created_at", monthStart),
+    // report_sms_logs comes with the 20261202 migration; before it there are none.
+    orgDb(orgId).select("report_sms_logs", "id", { count: "exact", head: true }).eq("status", "sent").gte("created_at", monthStart),
+  ]);
+  return (count ?? 0) + (reports.error ? 0 : (reports.count ?? 0));
 }
 
 /**

@@ -64,6 +64,11 @@ export type OrgSettings = {
   sms_frequency?: SmsFrequency;
   /** day of the month for monthly SMS; 29-31 = last day of a shorter month (20261112) */
   billing_monthday?: number;
+  /** report SMS (20261202): a weekly report on report_weekday and a month-end one, from report_hour */
+  report_weekly?: boolean;
+  report_monthly?: boolean;
+  report_weekday?: number;
+  report_hour?: number;
 };
 
 export type SmsFrequency = "daily" | "weekly" | "monthly";

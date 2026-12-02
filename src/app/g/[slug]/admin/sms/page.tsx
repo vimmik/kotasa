@@ -3,9 +3,10 @@ import { requirePermission } from "@/lib/auth";
 import { buildWeeklyMessages, smsFrequency, smsParts, smsScheduleText } from "@/lib/sms";
 import { orgDb } from "@/lib/org-db";
 import { displayPhone } from "@/lib/phone";
-import { fmtDay, isValidDate, todayColombo, weekStart } from "@/lib/time";
+import { buildReportMessages, hasReportSettings } from "@/lib/report-sms";
+import { fmtDay, isValidDate, todayColombo, WEEKDAYS, weekStart } from "@/lib/time";
 import { rs } from "@/lib/types";
-import { SMS_FORM_ID, SmsSendForm, SmsTestForm } from "@/components/sms-form";
+import { ReportSmsForm, SMS_FORM_ID, SmsSendForm, SmsTestForm } from "@/components/sms-form";
 import { WeekNav } from "@/components/week-nav";
 
 export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
@@ -14,10 +15,17 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
   const { settings } = ctx;
   const sp = await props.searchParams;
   const w = typeof sp.week === "string" && isValidDate(sp.week) ? weekStart(sp.week) : weekStart(todayColombo());
-  const [previews, { data: logRows }] = await Promise.all([
+  const today = todayColombo();
+  const [previews, { data: logRows }, weeklyReports, monthlyReports] = await Promise.all([
     buildWeeklyMessages(w, ctx),
     orgDb(ctx.org.id).select("sms_logs").eq("week_start", w).order("created_at", { ascending: false }),
+    hasReportSettings(settings) ? buildReportMessages(ctx, "weekly", today) : Promise.resolve([]),
+    hasReportSettings(settings) ? buildReportMessages(ctx, "monthly", today) : Promise.resolve([]),
   ]);
+  const reports = [
+    { kind: "weekly" as const, list: weeklyReports },
+    { kind: "monthly" as const, list: monthlyReports },
+  ];
   const logs = (logRows ?? []) as {
     id: string;
     person_id: string;
@@ -90,6 +98,36 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
           </li>
         ))}
       </ul>
+
+      {hasReportSettings(settings) && (
+        <section className="card space-y-3">
+          <div>
+            <h2 className="font-semibold">Report SMS</h2>
+            <p className="text-sm text-muted">
+              {settings.report_weekly
+                ? `Weekly report: every ${WEEKDAYS[(settings.report_weekday ?? 6) - 1]} from ${String(settings.report_hour ?? 18).padStart(2, "0")}:00. `
+                : "Weekly report is off. "}
+              {settings.report_monthly ? "Month-end report: on the last day of each month. " : "Month-end report is off. "}
+              A link to each person&apos;s own report with a PDF download, to everyone who had something that period. No SMS
+              fee. Turn them on or off in Settings › Bill and SMS.
+            </p>
+          </div>
+          {reports.map((r) => (
+            <div key={r.kind} className="space-y-2 border-t border-line pt-3">
+              <p className="text-sm">
+                <b>{r.kind === "weekly" ? "This week" : "This month"}</b>: {r.list.length} {r.list.length === 1 ? "person" : "people"}{" "}
+                had something, {r.list.filter((x) => x.alreadySent).length} already got it.
+              </p>
+              {r.list[0] && <p className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs break-words">{r.list[0].message}</p>}
+              <ReportSmsForm
+                kind={r.kind}
+                label={r.kind === "weekly" ? "weekly report" : "month report"}
+                due={r.list.filter((x) => !x.alreadySent && x.phone).length}
+              />
+            </div>
+          ))}
+        </section>
+      )}
 
       <SmsTestForm phone={displayPhone(ctx.member.phone) || null} />
 
