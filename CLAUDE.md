@@ -136,9 +136,14 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              knowing"), six months of trend, by category (your share / everyone else), by weekday,
                              who paid, biggest. Expenses + meal orders; not balances, payments or SMS fees.
                              View = components/insights-view.tsx
+  with/                      "You and everyone" (Home): everyone you have lines with, to settle now + all square
+                             (getCounterparts), so history with settled people stays reachable (components/people-balances.tsx)
   with/[id]/                 "why do I owe X this much?" (Home › why?): amount to settle (getPairs), what is directly
-                             between the two (getDirectBalance = pair_balances), the difference explained (fewest
-                             payments / closed books), every line between them (getLedgerBetween)
+                             between the two (pair_balances) with totals by kind, the difference explained as chains
+                             ("sahiru -> PRAMILA -> you became sahiru -> you", explainMoves), what is still open (oldest
+                             paid first, walkEntries), every entry with its balance after (getAllBetween, all time),
+                             CSV (export ?type=with&id=). lib/between.ts = pure maths, components/between-view.tsx = view,
+                             shared with the public b/[token]/with/[id]
   export/route.ts            CSV downloads: ?type=history (my lines, all time), ?type=expenses&month=YYYY-MM
                              (lib/export.ts; lib/csv.ts toCsv guards against spreadsheet formulas)
   account/                   profile, theme, PIN, bill link, history (+ CSV), leave group
@@ -149,7 +154,8 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              overview = the group's dashboard (lib/overview.ts): still to settle, who owes / is
                              owed + last payment, "Needs attention", who pays whom, spending trend. Open to
                              sms.send, books.close or settle.record_any (people who already see every balance)
-src/app/b/[token]/           PUBLIC read-only bill for one member (from SMS), noindex
+src/app/b/[token]/           PUBLIC read-only bill for one member (from SMS), noindex. "How it adds up" next to each person
+                             and the all-square list open b/[token]/with/[id] (same BetweenView, no expense links)
 src/app/auth/callback/       Google: linked login -> done; else profile by verified email + claim invited members.
                              A signed `kotasa_link` cookie (Me › Settings "Connect Google") links it to that profile
                              Logins: Me › Settings "Sign-in" card sets number + PIN or connects Google. A Google

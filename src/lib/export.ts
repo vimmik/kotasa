@@ -6,28 +6,23 @@ import { getExpenseCopayers, paidByEach } from "@/lib/payers";
 import { daysInMonth } from "@/lib/time";
 import { PAID_PART, type Expense, type LedgerRow } from "@/lib/types";
 import { toCsv, type Cell } from "@/lib/csv";
-
-/** PostgREST returns at most 1000 rows a request, so read in pages. */
-async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await page(from, from + 999);
-    if (error) throw new Error(error.message);
-    out.push(...((data ?? []) as T[]));
-    if ((data ?? []).length < 1000) break;
-  }
-  return out;
-}
+import { readAll as all } from "@/lib/paged";
 
 const TYPE = { expense: "Expense", meal: "Meal", sms: "SMS fee", settlement: "Payment" } as const;
 
-/** One member's whole history in a group: every line that involves them, newest first. */
-export async function historyCsv(orgId: string, memberId: string): Promise<string> {
+/**
+ * One member's whole history in a group: every line that involves them, newest first. With
+ * `withId`, only the lines between them and that one member.
+ */
+export async function historyCsv(orgId: string, memberId: string, withId?: string): Promise<string> {
+  const filter = withId
+    ? `and(debtor.eq.${memberId},creditor.eq.${withId}),and(debtor.eq.${withId},creditor.eq.${memberId})`
+    : `debtor.eq.${memberId},creditor.eq.${memberId}`;
   const [rows, people] = await Promise.all([
     all<LedgerRow>((a, b) =>
       orgDb(orgId)
         .select("ledger")
-        .or(`debtor.eq.${memberId},creditor.eq.${memberId}`)
+        .or(filter)
         .order("entry_date", { ascending: false })
         .order("ref_id")
         .order("debtor")

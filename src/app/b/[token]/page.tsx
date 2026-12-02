@@ -1,10 +1,9 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import { PaperPlaneTilt } from "@phosphor-icons/react/ssr";
+import { CaretRight, PaperPlaneTilt } from "@phosphor-icons/react/ssr";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { memberByViewToken } from "@/lib/accounts";
-import { getLedgerFor, getPairs, listMembers, summarize } from "@/lib/ledger";
+import { getCounterparts, getLedgerFor, getPairs, listMembers, summarize } from "@/lib/ledger";
 import { BRAND } from "@/lib/brand";
 import { closedThrough } from "@/lib/closing";
 import { payDetailsFor } from "@/lib/pay-details";
@@ -14,24 +13,19 @@ import { paidText } from "@/lib/messages";
 import { rs } from "@/lib/types";
 import { PayTo, ShareButton } from "@/components/share";
 import { ActivityList } from "@/components/activity";
-import { Avatar, Loading, Money, PayNote } from "@/components/bits";
-import { DevelopedBy, Logo } from "@/components/brand";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { PeopleBalances, personLines } from "@/components/people-balances";
+import { Avatar, Money, PayNote } from "@/components/bits";
+import { DevelopedBy } from "@/components/brand";
+import { BillShell } from "@/components/bill-shell";
 
 export const metadata: Metadata = { title: "Your bill", robots: { index: false, follow: false } };
 
 // Read-only bill for people who don't use the app (linked from the weekly SMS).
 export default function BillPage(props: PageProps<"/b/[token]">) {
   return (
-    <div className="mx-auto max-w-2xl px-4 pb-12">
-      <header className="flex h-16 items-center justify-between">
-        <Logo href="/login" />
-        <ThemeToggle compact />
-      </header>
-      <Suspense fallback={<Loading />}>
-        <Bill params={props.params} />
-      </Suspense>
-    </div>
+    <BillShell>
+      <Bill params={props.params} />
+    </BillShell>
   );
 }
 
@@ -43,16 +37,18 @@ async function Bill({ params }: { params: PageProps<"/b/[token]">["params"] }) {
   const { member: me, org } = found;
 
   // Everything below is scoped to the member's own group.
-  const [people, pairs, rows, through, payNote, payTo] = await Promise.all([
+  const [people, pairs, rows, through, payNote, payTo, shared] = await Promise.all([
     listMembers(org.id, { includeInactive: true }),
     getPairs(org.id),
     getLedgerFor(org.id, me.id, { from: addDays(todayColombo(), -45), limit: 150 }),
     closedThrough(org.id),
     getPayNote(org.id),
     payDetailsFor(org.id),
+    getCounterparts(org.id, me.id),
   ]);
   const names = new Map(people.map((p) => [p.id, p.full_name]));
   const b = summarize(me.id, pairs);
+  const how = (id: string) => `/b/${token}/with/${id}`;
   const icons = await expenseIconMap(org.id, rows.filter((r) => r.source === "expense").map((r) => r.ref_id));
 
   return (
@@ -88,6 +84,7 @@ async function Bill({ params }: { params: PageProps<"/b/[token]">["params"] }) {
                 <Avatar name={names.get(o.personId) ?? "?"} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">Pay {names.get(o.personId)}</span>
+                  <HowLink href={how(o.personId)} />
                   {payTo.get(o.personId) && <PayTo details={payTo.get(o.personId)!} prefix="" className="mt-0.5" />}
                   <ShareButton
                     className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand"
@@ -102,7 +99,10 @@ async function Bill({ params }: { params: PageProps<"/b/[token]">["params"] }) {
             {b.owed.map((o) => (
               <li key={`d-${o.personId}`} className="flex items-center gap-3 py-2.5">
                 <Avatar name={names.get(o.personId) ?? "?"} size={32} />
-                <span className="flex-1 font-medium">{names.get(o.personId)} owes you</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{names.get(o.personId)} owes you</span>
+                  <HowLink href={how(o.personId)} />
+                </span>
                 <Money value={o.amount} signed className="text-sm" />
               </li>
             ))}
@@ -112,8 +112,11 @@ async function Bill({ params }: { params: PageProps<"/b/[token]">["params"] }) {
 
       {payNote && b.totalOwe > 0 && <PayNote note={payNote} />}
 
+      <PeopleBalances people={personLines(me.id, people, b.owes, b.owed, shared)} href={how} only="square" />
+
       <section className="space-y-2">
         <h2 className="text-sm font-medium text-muted">Where it came from (last 45 days)</h2>
+        <p className="text-xs text-muted">Tap “How it adds up” next to a person for everything between you two, all time.</p>
         {rows.length === 0 ? (
           <p className="card text-sm text-muted">No activity.</p>
         ) : (
@@ -134,5 +137,13 @@ async function Bill({ params }: { params: PageProps<"/b/[token]">["params"] }) {
 
       <DevelopedBy />
     </div>
+  );
+}
+
+function HowLink({ href }: { href: string }) {
+  return (
+    <Link href={href} className="inline-flex items-center gap-0.5 text-xs font-semibold text-brand">
+      How it adds up <CaretRight size={11} aria-hidden="true" />
+    </Link>
   );
 }

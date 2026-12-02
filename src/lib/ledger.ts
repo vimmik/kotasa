@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { orgDb } from "@/lib/org-db";
+import { readAll } from "@/lib/paged";
 import type { LedgerRow, Member, MemberWithLogin } from "@/lib/types";
 
 export type Pair = { debtor: string; creditor: string; amount: number };
@@ -138,15 +139,58 @@ export async function getLedgerBetween(orgId: string, a: string, b: string, limi
   return ((data ?? []) as LedgerRow[]).map((r) => ({ ...r, amount: Number(r.amount) }));
 }
 
+/** Every pair's balance from just the lines between those two (pair_balances), before "fewest payments" or a close. */
+export async function getDirectPairs(orgId: string): Promise<Pair[]> {
+  const { data, error } = await createAdminClient().rpc("pair_balances", { p_org: orgId });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Pair[]).map((p) => ({ ...p, amount: Number(p.amount) }));
+}
+
 /**
  * What is directly between two members, before "fewest payments" or a close moves anything:
  * every line between just these two, netted (pair_balances). + means `other` owes `me`.
  */
 export async function getDirectBalance(orgId: string, me: string, other: string): Promise<number> {
-  const { data, error } = await createAdminClient().rpc("pair_balances", { p_org: orgId });
-  if (error) throw new Error(error.message);
-  const pairs = ((data ?? []) as Pair[]).map((p) => ({ ...p, amount: Number(p.amount) }));
+  const pairs = await getDirectPairs(orgId);
   const owedToMe = pairs.find((p) => p.debtor === other && p.creditor === me)?.amount ?? 0;
   const iOwe = pairs.find((p) => p.debtor === me && p.creditor === other)?.amount ?? 0;
   return owedToMe - iOwe;
+}
+
+/** Every ledger line between two members, all time, newest first (read in pages). */
+export async function getAllBetween(orgId: string, a: string, b: string): Promise<LedgerRow[]> {
+  const UUID = /^[0-9a-f-]{36}$/;
+  if (!UUID.test(a) || !UUID.test(b)) return [];
+  const rows = await readAll<LedgerRow>((from, to) =>
+    orgDb(orgId)
+      .select("ledger")
+      .or(`and(debtor.eq.${a},creditor.eq.${b}),and(debtor.eq.${b},creditor.eq.${a})`)
+      .order("entry_date", { ascending: false })
+      .order("ref_id")
+      .order("debtor")
+      .range(from, to),
+  );
+  return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+}
+
+/** Everyone a member has a ledger line with (all time): when they last shared something, and how many lines. */
+export async function getCounterparts(orgId: string, memberId: string): Promise<Map<string, { last: string; lines: number }>> {
+  const out = new Map<string, { last: string; lines: number }>();
+  if (!/^[0-9a-f-]{36}$/.test(memberId)) return out;
+  const rows = await readAll<{ debtor: string; creditor: string; entry_date: string }>((from, to) =>
+    orgDb(orgId)
+      .select("ledger", "debtor, creditor, entry_date, ref_id")
+      .or(`debtor.eq.${memberId},creditor.eq.${memberId}`)
+      .order("entry_date", { ascending: false })
+      .order("ref_id")
+      .order("debtor")
+      .range(from, to),
+  );
+  for (const r of rows) {
+    const other = r.debtor === memberId ? r.creditor : r.debtor;
+    const c = out.get(other);
+    if (c) c.lines += 1;
+    else out.set(other, { last: r.entry_date, lines: 1 });
+  }
+  return out;
 }
