@@ -263,6 +263,9 @@ scripts/make-icons.mjs       regenerates logo/app icon set (uses sharp)
 `personal_spend(profile, from, to)` returns what you consumed: own entries + your expense shares, meal orders and
 SMS fees from every group (not what you paid for others, not settlements). `counted=false` for groups in another
 currency. All Me totals come from it. Nobody but the profile ever reads Me data.
+An own entry can be put in one budget (`personal_expenses.budget_id`, 20261205): it then counts there only. A budget
+with `picked_only` counts only entries put in it. Everything else counts in every budget it fits (`inBudget`,
+lib/personal.ts). getSpend reads budget_id beside personal_spend(), so that function keeps its shape.
 Gotcha: identical Supabase GETs in one render are deduped by Next, so a re-read after a write in the same render
 must differ (see getMe).
 

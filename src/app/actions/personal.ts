@@ -37,7 +37,27 @@ export async function savePersonalExpense(_: QuickState, f: FormData): Promise<Q
   if (!me.categories.some((c) => c.key === category)) return { error: "Pick a category" };
 
   const db = meDb(me.profile.id);
-  const row = { amount, title, category, spent_on: spentOn, note: str(f, "note").slice(0, 300) || null };
+  // Put in one budget: it then counts there only. Empty = every budget it fits.
+  const budgetId = str(f, "budget_id");
+  if (budgetId) {
+    if (!UUID.test(budgetId)) return { error: "That budget is gone. Pick another one." };
+    const { data: b } = await db.select("personal_budgets", "id, archived").eq("id", budgetId).maybeSingle();
+    // A removed budget can only stay on an entry that was already in it.
+    const kept =
+      b && (b as { archived: boolean }).archived && UUID.test(id)
+        ? (await db.select("personal_expenses", "id").eq("id", id).eq("budget_id", budgetId).maybeSingle()).data
+        : null;
+    if (!b || ((b as { archived: boolean }).archived && !kept)) return { error: "That budget is gone. Pick another one." };
+  }
+  const row = {
+    amount,
+    title,
+    category,
+    spent_on: spentOn,
+    note: str(f, "note").slice(0, 300) || null,
+    // The column comes with migration 20261205: only written when there is something to write.
+    ...(budgetId || f.get("had_budget") === "1" ? { budget_id: budgetId || null } : {}),
+  };
   if (id) {
     if (!UUID.test(id)) return { error: "That entry is gone. Add it again." };
     const { data, error } = await db.update("personal_expenses", row).eq("id", id).select("id");
@@ -72,7 +92,9 @@ export async function savePersonalBudget(_: ActionState, f: FormData): Promise<A
   const period = str(f, "period") as Period;
   const rollover = str(f, "rollover") === "carry" ? "carry" : "off";
   const isMain = f.get("is_main") === "on";
-  const cats = f.getAll("categories").map(String);
+  // "Only what I put in it": no categories, it never picks entries up by itself.
+  const pickedOnly = str(f, "counts") === "picked";
+  const cats = pickedOnly ? [] : f.getAll("categories").map(String);
   const today = todayColombo();
   let startsOn = str(f, "starts_on") || today;
   const endsOn = period === "custom" ? str(f, "ends_on") : null;
@@ -102,6 +124,8 @@ export async function savePersonalBudget(_: ActionState, f: FormData): Promise<A
     categories: cats.length ? cats : null,
     rollover,
     is_main: isMain,
+    // The column comes with migration 20261205: only written when it is (or was) on.
+    ...(pickedOnly || f.get("was_picked_only") === "1" ? { picked_only: pickedOnly } : {}),
   };
   // Only one main budget: making this one main takes it off the others.
   if (isMain) {

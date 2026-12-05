@@ -1,12 +1,12 @@
 "use client";
 
 import { createElement, useMemo, useRef, useState, useTransition } from "react";
-import { ArrowRight, ArrowUUpLeft, CalendarBlank, CheckCircle, Lightning, Plus } from "@phosphor-icons/react/ssr";
+import { ArrowRight, ArrowUUpLeft, CalendarBlank, ChartPieSlice, CheckCircle, Lightning, Plus } from "@phosphor-icons/react/ssr";
 import { deletePersonalExpense, savePersonalExpense } from "@/app/actions/personal";
 import { money } from "@/lib/currency";
 import { addDays } from "@/lib/time";
 import { parseQuick, type History } from "@/lib/quick-add";
-import type { Chip, PCategory } from "@/lib/personal";
+import type { BudgetPick, Chip, PCategory } from "@/lib/personal";
 import { ICONS } from "@/components/bits";
 
 type Props = {
@@ -17,6 +17,8 @@ type Props = {
   today: string;
   currency: string;
   autoFocus?: boolean;
+  /** Budgets an entry can be put in (empty: no choice to make, no chip) */
+  budgets?: BudgetPick[];
 };
 
 type Done = { text: string; undoId?: string };
@@ -26,13 +28,14 @@ type Done = { text: string; undoId?: string };
  * understood (amount, category, day), and each part can be tapped to change. Chips under it are
  * the things you add most at this time of day: one tap adds them.
  */
-export function QuickAdd({ categories, history, chips, starters, today, currency, autoFocus }: Props) {
+export function QuickAdd({ categories, history, chips, starters, today, currency, autoFocus, budgets = [] }: Props) {
   const active = categories.filter((c) => !c.archived);
   const have = useMemo(() => new Set(active.map((c) => c.key)), [active]);
   const [line, setLine] = useState("");
   const [catPick, setCatPick] = useState<string | null>(null);
   const [datePick, setDatePick] = useState<string | null>(null);
-  const [open, setOpen] = useState<"cat" | "date" | null>(null);
+  const [budgetPick, setBudgetPick] = useState("");
+  const [open, setOpen] = useState<"cat" | "date" | "budget" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [pending, start] = useTransition();
@@ -48,10 +51,11 @@ export function QuickAdd({ categories, history, chips, starters, today, currency
     setLine("");
     setCatPick(null);
     setDatePick(null);
+    setBudgetPick("");
     setOpen(null);
   };
 
-  const save = (entry: { amount: number; title: string; category: string; spent_on: string }) => {
+  const save = (entry: { amount: number; title: string; category: string; spent_on: string; budget_id?: string }) => {
     setError(null);
     const f = new FormData();
     f.set("amount", String(entry.amount));
@@ -59,6 +63,7 @@ export function QuickAdd({ categories, history, chips, starters, today, currency
     f.set("category", entry.category);
     f.set("spent_on", entry.spent_on);
     f.set("source", "quick");
+    if (entry.budget_id) f.set("budget_id", entry.budget_id);
     start(async () => {
       const res = await savePersonalExpense(null, f);
       if (res?.error) setError(res.error);
@@ -72,7 +77,7 @@ export function QuickAdd({ categories, history, chips, starters, today, currency
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!p.amount) return setError("Add the amount too, like “lunch 450”");
-    save({ amount: p.amount, title: p.title || cat?.label || "Spending", category, spent_on: date });
+    save({ amount: p.amount, title: p.title || cat?.label || "Spending", category, spent_on: date, budget_id: budgetPick });
   };
 
   const undo = (id: string) => {
@@ -138,6 +143,17 @@ export function QuickAdd({ categories, history, chips, starters, today, currency
           >
             <CalendarBlank size={13} aria-hidden="true" /> {dateLabel}
           </button>
+          {budgets.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setOpen(open === "budget" ? null : "budget")}
+              aria-expanded={open === "budget"}
+              className={`${chip} ${budgetPick ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-ink hover:bg-surface-2"}`}
+            >
+              <ChartPieSlice size={13} aria-hidden="true" />
+              {budgets.find((b) => b.id === budgetPick)?.name ?? "Every budget it fits"}
+            </button>
+          )}
           {p.title && <span className="truncate text-xs text-muted">“{p.title}”</span>}
         </div>
       )}
@@ -195,6 +211,29 @@ export function QuickAdd({ categories, history, chips, starters, today, currency
             onChange={(e) => e.target.value && setDatePick(e.target.value)}
             className="input w-auto py-1 text-xs"
           />
+        </div>
+      )}
+
+      {open === "budget" && (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            {[{ id: "", name: "Every budget it fits" }, ...budgets].map((b) => (
+              <button
+                key={b.id || "auto"}
+                type="button"
+                aria-pressed={budgetPick === b.id}
+                onClick={() => {
+                  setBudgetPick(b.id);
+                  setOpen(null);
+                  input.current?.focus();
+                }}
+                className={`${chip} ${budgetPick === b.id ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink"}`}
+              >
+                {b.id ? `Only ${b.name}` : b.name}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted">Put it in one budget and it counts there only.</p>
         </div>
       )}
 

@@ -4,7 +4,7 @@ import { Archive } from "@phosphor-icons/react/ssr";
 import { archivePersonalBudget } from "@/app/actions/personal";
 import { money } from "@/lib/currency";
 import { rangeLabel } from "@/lib/periods";
-import { budgetStatus, getBudgets, getMe, getSpend, spendWindow, suggestionsFor } from "@/lib/personal";
+import { budgetStatus, getBudgets, getMe, getSpend, inBudget, spendWindow, suggestionsFor } from "@/lib/personal";
 import { todayColombo } from "@/lib/time";
 import { PageHeader } from "@/components/bits";
 import { MeBar, SpendList } from "@/components/me-bits";
@@ -22,13 +22,7 @@ export default async function BudgetPage(props: PageProps<"/me/budgets/[id]">) {
   const win = spendWindow([budget], today, profile.payday);
   const rows = await getSpend(profile.id, win.start, win.end);
   const s = budgetStatus(budget, rows, today, profile.payday);
-  const inThis = rows.filter(
-    (r) =>
-      r.counted &&
-      r.spent_on >= s.range.start &&
-      r.spent_on <= s.range.end &&
-      (!budget.categories || budget.categories.includes(r.category)),
-  );
+  const inThis = rows.filter((r) => r.spent_on >= s.range.start && r.spent_on <= s.range.end && inBudget(budget, r));
 
   return (
     <div className="mx-auto max-w-xl space-y-6">

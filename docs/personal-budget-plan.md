@@ -56,6 +56,11 @@ Inside a group, the existing nav gets a "Me" entry.
    (a one-off date range, e.g. a trip or Avurudu).
 4. **A budget** has a limit, a period and either "all spending" or a set of categories.
    The first budget you make is your main one and drives "safe to spend".
+   **Putting an entry in one budget** (Kavi, 2026-12-05, migration 20261205): with two or more budgets an
+   entry can be put in one of them (`personal_expenses.budget_id`); it then counts in that budget only, never
+   in the others, the main one included. A budget can be "Only what I put in it" (`picked_only`): it never
+   picks entries up by category. Entries not put anywhere and group shares count in every budget they fit,
+   as before. `inBudget()` in lib/personal.ts is the one rule.
 5. **Rollover**, chosen per budget:
    - *Off* (default): each period starts fresh.
    - *Carry*: whatever is left (or overspent) is added to (or taken from) the next period.

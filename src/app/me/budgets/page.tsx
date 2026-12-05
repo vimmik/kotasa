@@ -58,7 +58,11 @@ export default async function Budgets() {
                       </p>
                       <p className="text-xs text-muted">
                         {PERIODS.find((p) => p.id === b.period)?.label} · {rangeLabel(b.period, s.range)}
-                        {b.categories ? ` · ${b.categories.map((k) => label.get(k) ?? k).join(", ")}` : ""}
+                        {b.picked_only
+                          ? " · Only what you put in it"
+                          : b.categories
+                            ? ` · ${b.categories.map((k) => label.get(k) ?? k).join(", ")}`
+                            : ""}
                       </p>
                     </div>
                     {s.state === "active" && s.daysLeft > 1 && s.left > 0 && (

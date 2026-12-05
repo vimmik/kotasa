@@ -38,6 +38,7 @@ export function PersonalBudgetForm({ categories, currency, today, payday, sugges
   const [nameTouched, setNameTouched] = useState(!!budget);
   const [cats, setCats] = useState<Set<string>>(new Set(budget?.categories ?? []));
   const [rollover, setRollover] = useState(budget?.rollover === "carry");
+  const [pickedOnly, setPickedOnly] = useState(!!budget?.picked_only);
   const suggestion = suggestions[period];
   const shown = categories.filter((c) => !c.archived || cats.has(c.key));
 
@@ -54,7 +55,9 @@ export function PersonalBudgetForm({ categories, currency, today, payday, sugges
       {budget && <input type="hidden" name="id" value={budget.id} />}
       <input type="hidden" name="period" value={period} />
       <input type="hidden" name="rollover" value={rollover && period !== "custom" ? "carry" : "off"} />
-      {[...cats].map((k) => (
+      <input type="hidden" name="counts" value={pickedOnly ? "picked" : "auto"} />
+      {budget?.picked_only && <input type="hidden" name="was_picked_only" value="1" />}
+      {!pickedOnly && [...cats].map((k) => (
         <input key={k} type="hidden" name="categories" value={k} />
       ))}
 
@@ -152,27 +155,47 @@ export function PersonalBudgetForm({ categories, currency, today, payday, sugges
         <div>
           <h2 className="font-semibold">What counts</h2>
           <p className="text-sm text-muted">
-            {cats.size === 0 ? "All your spending counts. Pick categories to track only those." : `Only ${cats.size === 1 ? "this category" : "these categories"} count.`}
+            {pickedOnly
+              ? "Only spending you put in this budget counts, and it then counts here only. Good for a trip or a fund next to your main budget."
+              : cats.size === 0
+                ? "All your spending counts. Pick categories to track only those."
+                : `Only ${cats.size === 1 ? "this category" : "these categories"} count.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            aria-pressed={cats.size === 0}
-            onClick={() => setCats(new Set())}
-            className={`rounded-xl border px-3 py-1.5 text-sm font-semibold ${cats.size === 0 ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink"}`}
+            aria-pressed={!pickedOnly && cats.size === 0}
+            onClick={() => {
+              setPickedOnly(false);
+              setCats(new Set());
+            }}
+            className={`rounded-xl border px-3 py-1.5 text-sm font-semibold ${!pickedOnly && cats.size === 0 ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink"}`}
           >
             All spending
           </button>
+          <button
+            type="button"
+            aria-pressed={pickedOnly}
+            onClick={() => setPickedOnly(true)}
+            className={`rounded-xl border px-3 py-1.5 text-sm font-semibold ${pickedOnly ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink"}`}
+          >
+            Only what I put in it
+          </button>
           {shown.map((c) => {
             const Icon = ICONS[c.icon] ?? ICONS.receipt;
-            const on = cats.has(c.key);
+            const on = !pickedOnly && cats.has(c.key);
             return (
               <button
                 key={c.key}
                 type="button"
                 aria-pressed={on}
-                onClick={() => toggle(c.key)}
+                onClick={() => {
+                  if (pickedOnly) {
+                    setPickedOnly(false);
+                    setCats(new Set([c.key]));
+                  } else toggle(c.key);
+                }}
                 className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold ${on ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink"}`}
               >
                 <Icon size={15} aria-hidden="true" /> {c.label}

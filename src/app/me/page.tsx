@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ArrowRight, ChartLineUp, ChartPieSlice, Info, Sparkle } from "@phosphor-icons/react/ssr";
 import { money } from "@/lib/currency";
 import { rangeLabel, startOfMonth } from "@/lib/periods";
-import { budgetStatus, getBudgets, getHabits, getMe, getSpend, spendWindow, starterChips, suggestBudget } from "@/lib/personal";
+import { budgetPicks, budgetStatus, getBudgets, getHabits, getMe, getSpend, spendWindow, starterChips, suggestBudget } from "@/lib/personal";
 import { addDays, todayColombo } from "@/lib/time";
 import { EmptyState } from "@/components/bits";
 import { MeBar, SpendList } from "@/components/me-bits";
@@ -86,6 +86,7 @@ export default async function MeToday() {
         starters={starterChips()}
         today={today}
         currency={currency}
+        budgets={budgetPicks(budgets)}
       />
 
       {others.length > 0 && (

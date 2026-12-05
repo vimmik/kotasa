@@ -458,7 +458,7 @@ export function createKotasaServer(caller: McpCaller) {
               per_day_from_today: s.state === "active" ? s.perDay : undefined,
               days_left: s.daysLeft,
               projected_at_end: s.projected,
-              categories: b.categories ?? "all spending",
+              categories: b.picked_only ? "only entries put in this budget" : (b.categories ?? "all spending"),
             };
           }),
         };

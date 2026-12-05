@@ -23,6 +23,8 @@ export type PBudget = {
   /** null = all spending */
   categories: string[] | null;
   rollover: "off" | "carry" | "goal";
+  /** true: counts only entries put in it, never by category (missing before migration 20261205) */
+  picked_only?: boolean;
   archived: boolean;
   created_at: string;
 };
@@ -42,6 +44,8 @@ export type SpendRow = {
   /** false: a group share in another currency, listed but never added to totals */
   counted: boolean;
   created_at: string;
+  /** Your own entry put in one budget: it counts there only. Group rows never have one. */
+  budget_id?: string | null;
 };
 
 export type MeContext = { profile: Profile; currency: string; categories: PCategory[] };
@@ -67,9 +71,25 @@ export const getMe = cache(async (): Promise<MeContext> => {
 
 /** Everything you spent between two dates (both included), newest first. See personal_spend() in SQL. */
 export async function getSpend(profileId: string, from: string, to: string): Promise<SpendRow[]> {
-  const { data, error } = await meDb(profileId).spend(from, to);
+  const db = meDb(profileId);
+  const [{ data, error }, picked] = await Promise.all([
+    db.spend(from, to),
+    // Which of your own entries were put in one budget. Read beside personal_spend() so that function
+    // keeps its shape; before migration 20261205 the column is missing and nothing is picked.
+    db
+      .select("personal_expenses", "id, budget_id")
+      .not("budget_id", "is", null)
+      .gte("spent_on", from)
+      .lte("spent_on", to)
+      .limit(1000),
+  ]);
   if (error) throw new Error(error.message);
-  return ((data ?? []) as SpendRow[]).map((r) => ({ ...r, amount: Number(r.amount) }));
+  const budgetOf = new Map(((picked.error ? [] : picked.data) ?? []).map((r) => [(r as { id: string }).id, (r as { budget_id: string }).budget_id]));
+  return ((data ?? []) as SpendRow[]).map((r) => ({
+    ...r,
+    amount: Number(r.amount),
+    budget_id: r.source === "manual" ? (budgetOf.get(r.ref_id) ?? null) : null,
+  }));
 }
 
 /**
@@ -96,6 +116,17 @@ export async function getBudgets(profileId: string, opts: { includeArchived?: bo
   return ((data ?? []) as PBudget[]).map((b) => ({ ...b, amount: Number(b.amount) }));
 }
 
+export type BudgetPick = { id: string; name: string };
+
+/**
+ * The budgets an entry can be put in. Only offered when there's a choice to make: two or more
+ * budgets, or one that counts only what is put in it. `keep` = the entry's current budget.
+ */
+export function budgetPicks(budgets: PBudget[], keep?: string | null): BudgetPick[] {
+  const offer = budgets.length >= 2 || budgets.some((b) => b.picked_only) || (keep && budgets.some((b) => b.id === keep));
+  return offer ? budgets.map((b) => ({ id: b.id, name: b.name })) : [];
+}
+
 export type BudgetStatus = {
   range: Range;
   /** Amount for this period plus what rolled over */
@@ -115,8 +146,15 @@ export type BudgetStatus = {
   state: "upcoming" | "active" | "ended";
 };
 
-function inBudget(b: PBudget, r: SpendRow) {
-  return r.counted && (!b.categories || b.categories.includes(r.category));
+/**
+ * Whether one spending row counts in a budget. An entry put in a budget counts there and nowhere
+ * else (even in a removed budget: it was set aside for that). Everything else counts in every budget
+ * whose categories it fits, except budgets set to "Only what I put in it".
+ */
+export function inBudget(b: PBudget, r: SpendRow) {
+  if (!r.counted) return false;
+  if (r.budget_id) return r.budget_id === b.id;
+  return !b.picked_only && (!b.categories || b.categories.includes(r.category));
 }
 
 function sumIn(b: PBudget, rows: SpendRow[], r: Range) {

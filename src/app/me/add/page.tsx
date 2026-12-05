@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getHabits, getMe, starterChips } from "@/lib/personal";
+import { budgetPicks, getBudgets, getHabits, getMe, starterChips } from "@/lib/personal";
 import { todayColombo } from "@/lib/time";
 import { PageHeader } from "@/components/bits";
 import { PersonalExpenseForm } from "@/components/personal-expense-form";
@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: "Add spending" };
 
 export default async function AddSpending() {
   const { profile, currency, categories } = await getMe();
-  const habits = await getHabits(profile.id);
+  const [habits, budgets] = await Promise.all([getHabits(profile.id), getBudgets(profile.id)]);
+  const picks = budgetPicks(budgets);
   const today = todayColombo();
   return (
     <div className="stagger mx-auto max-w-xl space-y-6">
@@ -22,6 +23,7 @@ export default async function AddSpending() {
         today={today}
         currency={currency}
         autoFocus
+        budgets={picks}
       />
       <details className="group">
         <summary className="cursor-pointer list-none text-sm font-semibold text-brand">
@@ -29,7 +31,7 @@ export default async function AddSpending() {
           <span className="hidden group-open:inline">Hide the details form</span>
         </summary>
         <div className="mt-3">
-          <PersonalExpenseForm categories={categories} currency={currency} today={today} />
+          <PersonalExpenseForm categories={categories} currency={currency} today={today} budgets={picks} />
         </div>
       </details>
     </div>

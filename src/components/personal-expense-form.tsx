@@ -3,11 +3,11 @@
 import { useActionState, useState } from "react";
 import { savePersonalExpense } from "@/app/actions/personal";
 import { currencySymbol, money } from "@/lib/currency";
-import type { PCategory } from "@/lib/personal";
+import type { BudgetPick, PCategory } from "@/lib/personal";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/ui";
 import { ICONS } from "@/components/bits";
 
-type Entry = { id: string; amount: number; title: string; category: string; spent_on: string; note: string | null };
+type Entry = { id: string; amount: number; title: string; category: string; spent_on: string; note: string | null; budget_id?: string | null };
 
 /** The full form: for editing an entry, or adding one with a note or an older date. */
 export function PersonalExpenseForm({
@@ -15,11 +15,14 @@ export function PersonalExpenseForm({
   currency,
   today,
   entry,
+  budgets = [],
 }: {
   categories: PCategory[];
   currency: string;
   today: string;
   entry?: Entry;
+  /** Budgets it can be put in (empty: no choice to make, the picker is hidden) */
+  budgets?: BudgetPick[];
 }) {
   const [state, action] = useActionState(savePersonalExpense, null);
   const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
@@ -74,6 +77,19 @@ export function PersonalExpenseForm({
           })}
         </div>
       </div>
+      {budgets.length > 0 && (
+        <div>
+          <label className="label" htmlFor="budget_id">Budget</label>
+          {entry?.budget_id && <input type="hidden" name="had_budget" value="1" />}
+          <select id="budget_id" name="budget_id" className="input" defaultValue={entry?.budget_id ?? ""}>
+            <option value="">Every budget it fits</option>
+            {budgets.map((b) => (
+              <option key={b.id} value={b.id}>Only {b.name}</option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-muted">Put it in one budget and it counts there only.</p>
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="note">Note (optional)</label>
         <textarea id="note" name="note" rows={2} defaultValue={entry?.note ?? ""} className="input" maxLength={300} />
