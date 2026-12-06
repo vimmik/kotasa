@@ -8,8 +8,9 @@
 -- - The panel shows usage only: counts. Never anyone's expenses, balances or Me data.
 -- - The only admin is the profile with profiles.is_platform_admin (set by hand in SQL).
 --
--- Safe with the old app code: new tables, and a new column with a default. Groups that exist
--- today keep sending SMS without credits (sms_prepaid = false) until the admin switches them.
+-- Safe with the old app code: new tables, and a new column with a default. Every group, old or
+-- new, sends SMS without credits (sms_prepaid = false) until the admin switches it in /ops
+-- (Kavi, 2026-12-06: free while Kotasa is still being tested).
 
 -- The platform's own settings: one row.
 create table public.platform_settings (
@@ -22,9 +23,7 @@ create table public.platform_settings (
 );
 insert into public.platform_settings (id) values (1) on conflict (id) do nothing;
 
-alter table public.org_settings add column if not exists sms_prepaid boolean not null default true;
--- Groups made before this keep free SMS until the admin switches them in /ops.
-update public.org_settings set sms_prepaid = false;
+alter table public.org_settings add column if not exists sms_prepaid boolean not null default false;
 
 -- A group asks for credits after paying; the platform admin approves or declines.
 create table public.sms_topups (

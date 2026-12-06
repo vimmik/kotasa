@@ -5,7 +5,7 @@ import type { OrgSettings } from "@/lib/types";
 
 // Prepaid SMS (Kavi, 2026-12-06): a group buys credits from Vimmik, 1 credit = 1 SMS part (what
 // Text.lk charges). Every SMS a prepaid group sends takes its credits first; no credits, no SMS.
-// Groups made before the 20261206000300 migration have sms_prepaid = false and send as before.
+// For now every group is free (sms_prepaid = false) until Kavi switches it in /ops.
 
 /** Does this group pay for its SMS with credits? Missing before the migration = no. */
 export const isPrepaid = (s: OrgSettings) => s.sms_prepaid === true;

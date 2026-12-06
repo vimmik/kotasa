@@ -47,9 +47,9 @@ Product decisions Kavi made (don't change without asking):
   sends (balance, report, test); with none left nothing goes out (counted as "no credits", nothing logged). The group
   admin (`sms.send`) pays Vimmik, then asks on Admin › SMS with the bank reference (`sms_topups`, pending, max 3);
   Kavi approves it in /ops and the credits are added once (`approve_sms_topup`). `take_sms_credits` takes them under an
-  advisory lock before each send and a failed send gives them back. Groups that existed before stay free
-  (`sms_prepaid=false`) until switched in /ops; new groups need credits. The in-group SMS fee to the collector is
-  unchanged. Price + Vimmik's bank details: `platform_settings` (/ops › Settings).
+  advisory lock before each send and a failed send gives them back. **For now every group is free**
+  (`sms_prepaid` default false, Kavi 2026-12-06: still testing); Kavi switches a group to prepaid in /ops. The
+  in-group SMS fee to the collector stays as it is (Kavi confirmed). Price + Vimmik's bank details: `platform_settings` (/ops › Settings).
 - **Ops panel `/ops`** (Kavi, 2026-12-06): only Kavi (`profiles.is_platform_admin`, set by hand in SQL), everyone else
   gets a 404. Usage counts only (people, expenses, payments, SMS, credits per group), never amounts owed, expense
   details or Me data. Credit requests, give/take credits, prepaid on/off, settings, an audit log (`ops_audit`) and
@@ -282,7 +282,7 @@ scripts/make-icons.mjs       regenerates logo/app icon set (uses sharp)
 - **Platform** (20261206000300, not per group): `platform_settings` (one row: `sms_credit_price`, `pay_details`),
   `sms_topups` (a group's request: credits, amount, reference, status pending/approved/declined/cancelled),
   `sms_credit_entries` (the credit ledger: + topup/gift/refund, - usage/adjust; credits left = sum), `announcements`,
-  `announcement_dismissals`, `ops_audit`. `org_settings.sms_prepaid` (default true; existing groups set false).
+  `announcement_dismissals`, `ops_audit`. `org_settings.sms_prepaid` (default false = free).
 
 **Me (personal)**: `profiles` has `currency`, `monthly_income`, `payday`, `plan`. Tables `personal_categories`,
 `personal_category_map`, `personal_group_feed`, `personal_expenses`, `personal_budgets`, all keyed by `profile_id`.
