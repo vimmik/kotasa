@@ -37,16 +37,39 @@ export async function savePersonalExpense(_: QuickState, f: FormData): Promise<Q
   if (!me.categories.some((c) => c.key === category)) return { error: "Pick a category" };
 
   const db = meDb(me.profile.id);
-  const row = { amount, title, category, spent_on: spentOn, note: str(f, "note").slice(0, 300) || null };
+  const row: Record<string, unknown> = { amount, title, category, spent_on: spentOn, note: str(f, "note").slice(0, 300) || null };
+  // The one budget it counts in. Empty = picked by its category (budgetFor). A form without the
+  // field (fewer than two budgets) leaves an entry's budget as it was.
+  if (f.has("budget")) {
+    const budget = str(f, "budget");
+    if (budget) {
+      if (!UUID.test(budget)) return { error: "Pick a budget" };
+      const { data: own } = await db.select("personal_budgets", "id").eq("id", budget).maybeSingle();
+      if (!own) return { error: "That budget is gone. Pick another one." };
+    }
+    row.budget_id = budget || null;
+  }
+  // Until migration 20261206000100 has run, personal_expenses has no budget_id: save without it.
+  const noBudgetColumn = (e: { message: string } | null) => !!e && "budget_id" in row && /budget_id/.test(e.message);
   if (id) {
     if (!UUID.test(id)) return { error: "That entry is gone. Add it again." };
-    const { data, error } = await db.update("personal_expenses", row).eq("id", id).select("id");
+    const update = (values: Record<string, unknown>) => db.update("personal_expenses", values).eq("id", id).select("id");
+    let { data, error } = await update(row);
+    if (noBudgetColumn(error)) {
+      const { budget_id: _b, ...rest } = row; // eslint-disable-line @typescript-eslint/no-unused-vars
+      ({ data, error } = await update(rest));
+    }
     if (error) return { error: error.message };
     if (!data?.length) return { error: "That entry is gone. Add it again." };
     refresh();
     redirect("/me/spending?saved=1");
   }
-  const { data, error } = await db.insert("personal_expenses", { ...row, source }).select("id").single();
+  const insert = (values: Record<string, unknown>) => db.insert("personal_expenses", { ...values, source }).select("id").single();
+  let { data, error } = await insert(row);
+  if (noBudgetColumn(error)) {
+    const { budget_id: _b, ...rest } = row; // eslint-disable-line @typescript-eslint/no-unused-vars
+    ({ data, error } = await insert(rest));
+  }
   if (error || !data) return { error: error?.message ?? "Couldn't save it. Try again." };
   // The full form goes to the list; quick add stays put and offers an undo.
   if (source === "manual") redirect("/me/spending?saved=1");

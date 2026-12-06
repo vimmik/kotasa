@@ -4,7 +4,7 @@ import { Archive } from "@phosphor-icons/react/ssr";
 import { archivePersonalBudget } from "@/app/actions/personal";
 import { money } from "@/lib/currency";
 import { rangeLabel } from "@/lib/periods";
-import { budgetStatus, getBudgets, getMe, getSpend, spendWindow, suggestionsFor } from "@/lib/personal";
+import { budgetStatus, getBudgets, getMe, getSpend, rowsIn, spendWindow, suggestionsFor } from "@/lib/personal";
 import { todayColombo } from "@/lib/time";
 import { PageHeader } from "@/components/bits";
 import { MeBar, SpendList } from "@/components/me-bits";
@@ -16,18 +16,15 @@ export const metadata: Metadata = { title: "Budget" };
 export default async function BudgetPage(props: PageProps<"/me/budgets/[id]">) {
   const { id } = await props.params;
   const { profile, currency, categories } = await getMe();
-  const budget = (await getBudgets(profile.id)).find((b) => b.id === id);
+  const budgets = await getBudgets(profile.id);
+  const budget = budgets.find((b) => b.id === id);
   if (!budget) notFound();
   const today = todayColombo();
   const win = spendWindow([budget], today, profile.payday);
   const rows = await getSpend(profile.id, win.start, win.end);
-  const s = budgetStatus(budget, rows, today, profile.payday);
-  const inThis = rows.filter(
-    (r) =>
-      r.counted &&
-      r.spent_on >= s.range.start &&
-      r.spent_on <= s.range.end &&
-      (!budget.categories || budget.categories.includes(r.category)),
+  const s = budgetStatus(budget, rows, budgets, today, profile.payday);
+  const inThis = rowsIn(budget, rows, budgets, profile.payday).filter(
+    (r) => budget.period === "custom" || (r.spent_on >= s.range.start && r.spent_on <= s.range.end),
   );
 
   return (

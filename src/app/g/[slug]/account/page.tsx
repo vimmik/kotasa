@@ -1,15 +1,13 @@
 import Link from "next/link";
-import { BookOpenText, ClockCounterClockwise, DownloadSimple, SignOut, SquaresFour } from "@phosphor-icons/react/ssr";
+import { BookOpenText, ClockCounterClockwise, SignOut, SquaresFour } from "@phosphor-icons/react/ssr";
 import { requireMember } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
-import { getLedgerFor, listMembers } from "@/lib/ledger";
 import { loginMethods } from "@/lib/logins";
-import { expenseIconMap, getRoles } from "@/lib/org-config";
+import { getRoles } from "@/lib/org-config";
 import { appUrl } from "@/lib/brand";
 import { displayPhone } from "@/lib/phone";
 import { logout } from "@/app/actions/auth";
-import { ActivityList } from "@/components/activity";
-import { Avatar, EmptyState } from "@/components/bits";
+import { Avatar } from "@/components/bits";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CopyLink, LeaveGroupForm, PayDetailsForm, PinForm } from "@/components/account-forms";
 import { DevelopedBy } from "@/components/brand";
@@ -18,17 +16,7 @@ export default async function AccountPage(props: PageProps<"/g/[slug]/account">)
   const { slug } = await props.params;
   const ctx = await requireMember(slug);
   const { profile, member: me, org, base } = ctx;
-  const [people, rows, methods, roles] = await Promise.all([
-    listMembers(org.id, { includeInactive: true }),
-    getLedgerFor(org.id, me.id, { limit: 200 }),
-    loginMethods(profile.id),
-    getRoles(org.id),
-  ]);
-  const names = new Map(people.map((p) => [p.id, p.full_name]));
-  const icons = await expenseIconMap(
-    org.id,
-    rows.filter((r) => r.source === "expense").map((r) => r.ref_id),
-  );
+  const [methods, roles] = await Promise.all([loginMethods(profile.id), getRoles(org.id)]);
   const roleLabel = roles.find((r) => r.key === me.role_key)?.label ?? me.role_key;
 
   return (
@@ -57,6 +45,16 @@ export default async function AccountPage(props: PageProps<"/g/[slug]/account">)
         <span className="flex-1">
           <span className="block font-semibold">Your groups</span>
           <span className="text-sm text-muted">Switch group, create a new one, or see invites</span>
+        </span>
+      </Link>
+
+      <Link href={`${base}/activity`} className="card-link flex items-center gap-3">
+        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-info-soft text-info-ink">
+          <ClockCounterClockwise size={18} weight="duotone" aria-hidden="true" />
+        </span>
+        <span className="flex-1">
+          <span className="block font-semibold">Your activity</span>
+          <span className="text-sm text-muted">Everything in {org.name} that involves you, and a CSV</span>
         </span>
       </Link>
 
@@ -105,34 +103,6 @@ export default async function AccountPage(props: PageProps<"/g/[slug]/account">)
           </p>
         </div>
         <CopyLink url={`${appUrl()}/b/${me.view_token}`} />
-      </section>
-
-      <section id="history" className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-medium text-muted">History in {org.name}</h2>
-          <span className="flex items-center gap-4">
-            {rows.length > 0 && (
-              // A plain link: this is a file download from a route handler, not a page.
-              <a href={`${base}/export?type=history`} download className="flex items-center gap-1 text-sm font-semibold text-brand">
-                <DownloadSimple size={14} aria-hidden="true" /> CSV
-              </a>
-            )}
-            <Link href={`${base}/settle`} className="text-sm font-semibold text-brand">
-              Record a payment
-            </Link>
-          </span>
-        </div>
-        {rows.length === 0 ? (
-          <EmptyState
-            icon={ClockCounterClockwise}
-            title="Nothing yet"
-            body="Expenses, meals and payments that involve you will show up here."
-          />
-        ) : (
-          <div className="card py-1">
-            <ActivityList rows={rows} me={me.id} names={names} icons={icons} base={base} max={60} />
-          </div>
-        )}
       </section>
 
       <LeaveGroupForm groupName={org.name} />

@@ -152,7 +152,10 @@ export function PersonalBudgetForm({ categories, currency, today, payday, sugges
         <div>
           <h2 className="font-semibold">What counts</h2>
           <p className="text-sm text-muted">
-            {cats.size === 0 ? "All your spending counts. Pick categories to track only those." : `Only ${cats.size === 1 ? "this category" : "these categories"} count.`}
+            {cats.size === 0
+              ? "Spending you put in this budget counts here. Anything not put in a budget goes to your main one. Pick categories to fill it by itself."
+              : `Spending in ${cats.size === 1 ? "this category" : "these categories"} lands here by itself, and you can put anything else in it when you add it.`}{" "}
+            Each spending counts in one budget only.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

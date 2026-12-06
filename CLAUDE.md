@@ -130,7 +130,9 @@ src/app/groups/              your groups, pending joins, create a group, "Across
                              over every shared group, lib/across.ts; same person = profile, else guest mobile/email)
 src/app/join/[code]/         accept an invite link
 src/app/g/[slug]/            one group (layout: requireMember(slug), group switcher, nav by modules/perms)
-  page.tsx                   home: net balance, you owe / owes you, today's meals, activity
+  page.tsx                   home: net balance, you owe / owes you ("I paid" / "They paid" open Settle, nothing is paid
+                             in the app), today's meals, recent activity, then a row of shortcuts (People, Reports,
+                             Insights, Help). Keep Home short: new pages get a shortcut, not another full-width card
   expenses/ new/ [id]/       list (week + "involving me"/"everyone", ?q= searches title+note over all weeks), add
                              (?from=ID = "Add again" from an earlier expense; "Same as before" chips = the people
                              sets of my last expenses), detail/edit (?edit=1)
@@ -157,7 +159,8 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              shared with the public b/[token]/with/[id]
   export/route.ts            CSV downloads: ?type=history (my lines, all time), ?type=expenses&month=YYYY-MM
                              (lib/export.ts; lib/csv.ts toCsv guards against spreadsheet formulas)
-  account/                   profile, theme, PIN, bill link, history (+ CSV), leave group
+  activity/                  your activity: every line that involves you, all time, + CSV (Home › Recent activity › See all)
+  account/                   profile, theme, PIN, bill link, link to activity, leave group
   guide/                     "How Kotasa works": idea, benefits, balance example, per-feature steps (only enabled
                              modules), admin note, FAQ. Linked from Home and Account. Keep it in sync with features.
   admin/                     overview, packing, menu, orders, people (invites, approvals, roles), sms, settings;
@@ -263,6 +266,12 @@ scripts/make-icons.mjs       regenerates logo/app icon set (uses sharp)
 `personal_spend(profile, from, to)` returns what you consumed: own entries + your expense shares, meal orders and
 SMS fees from every group (not what you paid for others, not settlements). `counted=false` for groups in another
 currency. All Me totals come from it. Nobody but the profile ever reads Me data.
+**One budget per entry** (Kavi, 2026-12-06, migration 20261206000100): a row counts in one budget only, never in two.
+`personal_expenses.budget_id` (FK `(profile_id, budget_id)`, so only your own budgets) is the budget picked when adding
+(quick add chip / full form, shown with 2+ budgets). Unpicked rows and all group shares go by `budgetFor`
+(lib/budget-pick.ts, pure, also used by the forms): a budget for its category (a custom/trip one first), else the
+main budget, else the first all-spending one, only budgets whose first period has started. A row picked into a
+removed (archived) budget stays out of the others. `budgetStatus(b, rows, budgets, …)` needs all active budgets.
 Gotcha: identical Supabase GETs in one render are deduped by Next, so a re-read after a write in the same render
 must differ (see getMe).
 
@@ -276,6 +285,13 @@ ledger line or Z is the collector, so nobody is told to pay a stranger (20261016
 Then `pass_through` (20261113, simplify on only): **anyone whose net is >= 0 is never told to pay**; what passes through
 them goes debtor -> creditor directly, even to a stranger (Kavi: a settled person must never be asked to pay again).
 Fuzz-tested with PGlite: without it, a payment between two people could give a settled third person "you owe X".
+**Payments are stable** (Kavi, 2026-12-06, migration 20261206000000_stable_payments): paying part of a line takes exactly
+that much off that line and moves no other line. With simplify on, `group_balances` simplifies everything except
+payments (expenses, meals, SMS fees, frozen close balances), then applies payments one by one in recorded order to the
+balances as they stood just before each. Only the part of a payment that doesn't fit a line between the same two
+people is re-routed (simplify_with_frozen rule, then pass_through). Known pairs come from non-settlement lines only
+(`known_pairs`, passed to `simplify_flows_k` / `simplify_with_frozen_k` / `pass_through_k`). Fuzz-tested on dev:
+nets always equal the raw ledger, nobody with net >= 0 pays, partial payments never move other lines.
 Never compute balances in JS from raw tables; use `getPairs(orgId)` / `summarize()`.
 
 **Closing the books** (20261018, Admin › Close books, permission `books.close`): `close_books(org, through, by)` stores

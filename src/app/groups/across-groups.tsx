@@ -85,7 +85,7 @@ function PersonRow({ p }: { p: AcrossPerson }) {
                 href={`/g/${l.org.slug}/settle?${l.amount < 0 ? "to" : "from"}=${l.memberId}&amount=${Math.abs(l.amount)}`}
                 className="btn-ghost px-3 py-1 text-xs"
               >
-                {l.amount < 0 ? "Settle" : "Got paid"}
+                {l.amount < 0 ? "I paid" : "They paid"}
               </Link>
             )}
           </li>
