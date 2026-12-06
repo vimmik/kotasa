@@ -4,9 +4,11 @@ import { buildWeeklyMessages, smsFrequency, smsParts, smsScheduleText } from "@/
 import { orgDb } from "@/lib/org-db";
 import { displayPhone } from "@/lib/phone";
 import { buildReportMessages, hasReportSettings } from "@/lib/report-sms";
+import { creditsLeft, groupTopups, isPrepaid, platformSettings, type Topup } from "@/lib/sms-credits";
 import { fmtDay, isValidDate, todayColombo, WEEKDAYS, weekStart } from "@/lib/time";
 import { rs } from "@/lib/types";
 import { ReportSmsForm, SMS_FORM_ID, SmsSendForm, SmsTestForm } from "@/components/sms-form";
+import { BuyCreditsForm, CancelTopupButton } from "@/components/sms-credits";
 import { WeekNav } from "@/components/week-nav";
 
 export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
@@ -16,11 +18,15 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
   const sp = await props.searchParams;
   const w = typeof sp.week === "string" && isValidDate(sp.week) ? weekStart(sp.week) : weekStart(todayColombo());
   const today = todayColombo();
-  const [previews, { data: logRows }, weeklyReports, monthlyReports] = await Promise.all([
+  const prepaid = isPrepaid(settings);
+  const [previews, { data: logRows }, weeklyReports, monthlyReports, credits] = await Promise.all([
     buildWeeklyMessages(w, ctx),
     orgDb(ctx.org.id).select("sms_logs").eq("week_start", w).order("created_at", { ascending: false }),
     hasReportSettings(settings) ? buildReportMessages(ctx, "weekly", today) : Promise.resolve([]),
     hasReportSettings(settings) ? buildReportMessages(ctx, "monthly", today) : Promise.resolve([]),
+    prepaid
+      ? Promise.all([creditsLeft(ctx.org.id), groupTopups(ctx.org.id), platformSettings()])
+      : Promise.resolve(null),
   ]);
   const reports = [
     { kind: "weekly" as const, list: weeklyReports },
@@ -37,6 +43,8 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
   const rows = previews.filter((p) => p.totalOwe > 0 || p.alreadySent).sort((a, b) => b.totalOwe - a.totalOwe);
   const names = new Map(previews.map((p) => [p.personId, p.name]));
   const totalDue = rows.reduce((s, r) => s + r.totalOwe, 0);
+  // Credits one run to everyone still due this period would use.
+  const runCredits = rows.filter((r) => r.phone && !r.alreadySent).reduce((s, r) => s + smsParts(r.message), 0);
 
   return (
     <div className="space-y-4">
@@ -55,6 +63,10 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
       <p className="text-sm">
         {rows.length} people owe a total of <b>{rs(totalDue)}</b> right now.
       </p>
+
+      {credits && (
+        <CreditsCard left={credits[0]} topups={credits[1]} price={credits[2]?.sms_credit_price ?? null} payDetails={credits[2]?.pay_details ?? null} runCredits={runCredits} />
+      )}
 
       <SmsSendForm week={w} smsEnabled={settings.sms_enabled} />
 
@@ -156,5 +168,69 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
         )}
       </section>
     </div>
+  );
+}
+
+const TOPUP_STATUS: Record<Topup["status"], { label: string; cls: string }> = {
+  pending: { label: "Waiting for check", cls: "bg-amber-soft text-amber-ink" },
+  approved: { label: "Added", cls: "bg-brand-soft text-brand-strong" },
+  declined: { label: "Not received", cls: "bg-danger-soft text-danger" },
+  cancelled: { label: "Cancelled", cls: "bg-surface-2 text-muted" },
+};
+
+/** Prepaid groups: credits left, recent requests, and the form to buy more. */
+function CreditsCard({
+  left,
+  topups,
+  price,
+  payDetails,
+  runCredits,
+}: {
+  left: number | null;
+  topups: Topup[];
+  price: number | null;
+  payDetails: string | null;
+  runCredits: number;
+}) {
+  const n = left ?? 0;
+  return (
+    <section id="credits" className="card space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-prose">
+          <h2 className="font-semibold">SMS credits</h2>
+          <p className="text-sm text-muted">
+            Every SMS this group sends uses credits: 1 for a normal SMS, 2 to 4 for a long one. With none left, nothing goes
+            out until you buy more.
+          </p>
+        </div>
+        <p className="text-right">
+          <span className={`block text-3xl font-semibold tabular-nums ${n <= 0 ? "text-danger" : ""}`}>{n.toLocaleString("en-LK")}</span>
+          <span className="text-xs text-muted">credits left</span>
+        </p>
+      </div>
+      {runCredits > 0 && (
+        <p className={`rounded-xl px-3 py-2 text-sm ${n < runCredits ? "bg-amber-soft text-amber-ink" : "bg-surface-2"}`}>
+          Sending to everyone who owes right now uses about <b>{runCredits}</b> credits.
+          {n < runCredits && " That's more than you have, so some won't get theirs."}
+        </p>
+      )}
+      {topups.length > 0 && (
+        <ul className="divide-y divide-line text-sm">
+          {topups.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>
+                <b>{t.credits.toLocaleString("en-LK")} credits</b> · {rs(t.amount)} · {fmtDay(t.created_at.slice(0, 10))}
+                {t.decision_note && <span className="block text-xs text-muted">{t.decision_note}</span>}
+              </span>
+              <span className="flex items-center gap-3">
+                <span className={`pill ${TOPUP_STATUS[t.status].cls}`}>{TOPUP_STATUS[t.status].label}</span>
+                {t.status === "pending" && <CancelTopupButton id={t.id} />}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <BuyCreditsForm price={price} payDetails={payDetails} />
+    </section>
   );
 }

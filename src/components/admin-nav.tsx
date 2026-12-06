@@ -53,7 +53,7 @@ export function AdminNav({ links }: { links: AdminLink[] }) {
       className={`no-print -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] ${fade}`}
     >
       {links.map((l) => {
-        const active = path === l.href || path.startsWith(l.href + "/");
+        const active = path === l.href || (!l.exact && path.startsWith(l.href + "/"));
         return (
           <Link
             key={l.href}

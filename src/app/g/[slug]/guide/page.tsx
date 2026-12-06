@@ -251,7 +251,8 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
               <p className="text-muted">
                 Overview shows where the group stands: what is still to settle, who owes and who is owed, what
                 needs attention, and spending month by month. Add people and invite links, approve joins and set roles. Set the daily menu and meal cutoffs, see the
-                packing list, fix anyone&apos;s order, preview and send the SMS, close the books so settled weeks
+                packing list, fix anyone&apos;s order, preview and send the SMS (and buy SMS credits there if your group
+                needs them), close the books so settled weeks
                 stop changing, and turn modules on or off in Settings. You only see the tabs your role allows.
               </p>
             </div>

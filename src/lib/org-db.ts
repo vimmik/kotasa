@@ -25,6 +25,8 @@ type OrgTable =
   | "sms_logs"
   | "report_sms_logs"
   | "receipt_scans"
+  | "sms_topups"
+  | "sms_credit_entries"
   | "org_closings"
   | "org_closing_balances"
   | "ledger";

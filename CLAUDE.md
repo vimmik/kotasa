@@ -42,6 +42,19 @@ Product decisions Kavi made (don't change without asking):
   a link to `/b/<token>/report`. **No SMS fee** for these (monthly: Kavi's call; weekly: same, to be confirmed). One per
   person per period (`report_sms_logs`, unique index), counted in `sms_monthly_cap`. Off by default per group
   (Settings › Bill and SMS); only for groups with SMS on. lib/report-sms.ts, sent by the hourly cron, or Admin › SMS.
+- **SMS credits** (Kavi, 2026-12-06, migration 20261206000300): Kotasa's own SMS cost comes back to Vimmik as prepaid
+  credits. 1 credit = 1 SMS part (`smsParts`). A group with `org_settings.sms_prepaid` uses credits for every SMS it
+  sends (balance, report, test); with none left nothing goes out (counted as "no credits", nothing logged). The group
+  admin (`sms.send`) pays Vimmik, then asks on Admin › SMS with the bank reference (`sms_topups`, pending, max 3);
+  Kavi approves it in /ops and the credits are added once (`approve_sms_topup`). `take_sms_credits` takes them under an
+  advisory lock before each send and a failed send gives them back. **For now every group is free**
+  (`sms_prepaid` default false, Kavi 2026-12-06: still testing); Kavi switches a group to prepaid in /ops. The
+  in-group SMS fee to the collector stays as it is (Kavi confirmed). Price + Vimmik's bank details: `platform_settings` (/ops › Settings).
+- **Ops panel `/ops`** (Kavi, 2026-12-06): only Kavi (`profiles.is_platform_admin`, set by hand in SQL), everyone else
+  gets a 404. Usage counts only (people, expenses, payments, SMS, credits per group), never amounts owed, expense
+  details or Me data. Credit requests, give/take credits, prepaid on/off, settings, an audit log (`ops_audit`) and
+  **Updates**: an in-app banner for every account (`announcements`) on Groups, group pages and Me, until each person
+  closes it (`announcement_dismissals`); only the newest live one shows.
 - **Bank details:** a person's `profiles.pay_details` (all groups) or `members.pay_details` (one group, overrides).
   Shown only to people who owe them: Home, settle page, bill link, and in `{owe_lines}` of the SMS
   (`payDetailsFor`, lib/pay-details.ts). Edited in Me › Settings and the group's Account page. An admin
@@ -183,6 +196,8 @@ src/app/login, setup         setup = first-run only (first account + first group
 src/app/api/mcp/             MCP server for Claude (read-only tools, lib/mcp/tools.ts). Tokens come from Supabase Auth's
                              OAuth 2.1 server; /oauth/consent is its consent page; /.well-known/oauth-protected-resource
                              points clients there. Everyone for now, later plans only (mcpAllowed). docs/mcp-connector.md
+src/app/ops/                 platform admin (Kavi only, lib/ops.ts requireOpsAdmin -> 404): overview, groups (+[id]: usage,
+                             prepaid switch, give credits, history), topups (credit requests), updates (banner), settings, log
 src/app/api/cron/weekly-sms  hourly pg_cron at :00 Colombo (Bearer CRON_SECRET), loops groups with SMS on; ?force=1 ignores day/hour
 src/app/actions/             ALL writes: auth.ts, expenses.ts, money.ts (settle, budgets), meals.ts, admin.ts,
                              personal.ts (Me; profile comes from the session only)
@@ -202,6 +217,10 @@ src/lib/
   ledger.ts                  listMembers, getPairs(orgId) (rpc pair_balances), summarize, getLedgerFor
   logins.ts                  PIN login create/update per profile; profileOwnedByOrg (who may reset a PIN)
   sms.ts                     buildWeeklyMessages, sendWeeklySms (per group, monthly cap), Text.lk / Notify.lk senders
+  sms-credits.ts             prepaid SMS: chargeSms (free groups always ok) before a send, giveBackCredits after a failed
+                             one, creditsLeft, platformSettings, groupTopups
+  ops.ts                     /ops reads (ops_group_usage / ops_totals RPCs, counts only) and writes, each logged in ops_audit
+  announcements.ts           liveAnnouncementFor(profile), dismissAnnouncement; banner = components/announcement-banner.tsx
   insights.ts                pure rules behind every Insights screen (no DB, no AI): analyse(entries, month) and
                              meTips / groupTips / adminTips. A running month is compared like for like ("by day 15
                              you usually spend…"); "the usual" = average of up to 3 months before. Tips: warnings,
@@ -260,6 +279,10 @@ scripts/make-icons.mjs       regenerates logo/app icon set (uses sharp)
   their part by the main payer (extra ledger rows labelled "(paid part)"). `lib/payers.ts`: readCopayers (form rows
   `copayer_id` + `copayer_amount`), paidByEach, getExpenseCopayers.
 - New groups: `create_org(...)` RPC (seeds roles, settings, categories, meal slots by kind, owner member).
+- **Platform** (20261206000300, not per group): `platform_settings` (one row: `sms_credit_price`, `pay_details`),
+  `sms_topups` (a group's request: credits, amount, reference, status pending/approved/declined/cancelled),
+  `sms_credit_entries` (the credit ledger: + topup/gift/refund, - usage/adjust; credits left = sum), `announcements`,
+  `announcement_dismissals`, `ops_audit`. `org_settings.sms_prepaid` (default false = free).
 
 **Me (personal)**: `profiles` has `currency`, `monthly_income`, `payday`, `plan`. Tables `personal_categories`,
 `personal_category_map`, `personal_group_feed`, `personal_expenses`, `personal_budgets`, all keyed by `profile_id`.
