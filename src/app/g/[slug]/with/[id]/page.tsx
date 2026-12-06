@@ -65,13 +65,13 @@ export default async function WithPage(props: PageProps<"/g/[slug]/with/[id]">) 
           <div className="flex flex-wrap gap-2">
             {settle < -0.004 && (
               <Link href={`${base}/settle?to=${id}&amount=${-settle}`} className="btn-primary">
-                Pay {first} {rs(-settle)}
+                I paid {first} {rs(-settle)}
               </Link>
             )}
             {settle > 0.004 && (
               <>
                 <Link href={`${base}/settle?from=${id}&amount=${settle}`} className="btn-primary">
-                  Got paid
+                  {first} paid me
                 </Link>
                 <ShareButton
                   text={remindText({

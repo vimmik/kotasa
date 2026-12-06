@@ -44,10 +44,11 @@ export default async function ExpensePage(props: PageProps<"/g/[slug]/expenses/[
   const canEdit = !locked && (can(ctx, "expense.edit_any") || expense.created_by === me.id || paid.has(me.id));
   const myShare = Number(shares.find((s) => s.person_id === me.id)?.amount ?? 0);
   const myNet = (paid.get(me.id) ?? 0) - myShare;
-  // Offer "Pay" only when the balances (after netting) still say I owe the payer, and never more than that.
+  // Offer "I paid" only when the balances (after netting) still say I owe the payer, and never more than that.
   const owedToPayer = pairs.find((p) => p.debtor === me.id && p.creditor === expense.paid_by)?.amount ?? 0;
   const payNow = Math.min(-myNet, owedToPayer);
   const who = (pid: string) => (pid === me.id ? "You" : names.get(pid));
+  const payerFirst = names.get(expense.paid_by)?.split(" ")[0] ?? "them";
 
   let budgetName: string | null = null;
   if (expense.budget_id) {
@@ -126,8 +127,19 @@ export default async function ExpensePage(props: PageProps<"/g/[slug]/expenses/[
         {expense.note && <p className="text-sm text-muted">{expense.note}</p>}
         {payNow > 0.004 && !copayers.length && expense.paid_by !== me.id && (
           <Link href={`${base}/settle?to=${expense.paid_by}&amount=${payNow}`} className="btn-primary w-full sm:w-auto">
-            Pay {names.get(expense.paid_by)?.split(" ")[0]} {rs(payNow)}
+            I paid {payerFirst} {rs(payNow)}
           </Link>
+        )}
+        {/* The item says one thing and the balance another: say why, so nobody thinks it's wrong. */}
+        {myNet < -0.004 && !copayers.length && expense.paid_by !== me.id && -myNet - Math.max(payNow, 0) > 0.004 && (
+          <p className="text-sm text-muted">
+            {payNow > 0.004
+              ? `Your part here is ${rs(-myNet)}, but with everything else between you and ${payerFirst}, you owe ${payerFirst} ${rs(payNow)} right now.`
+              : `Your part here is ${rs(-myNet)}, but you owe ${payerFirst} nothing right now: other expenses and payments between you cover it.`}{" "}
+            <Link href={`${base}/with/${expense.paid_by}`} className="font-semibold text-brand">
+              See how
+            </Link>
+          </p>
         )}
       </div>
 

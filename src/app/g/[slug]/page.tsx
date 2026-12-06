@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BellRinging, BookOpenText, ChartBar, CheckCircle, Clock, FileText, ForkKnife, PaperPlaneTilt, UsersThree } from "@phosphor-icons/react/ssr";
 import { can, requireMember } from "@/lib/auth";
-import { appUrl, BRAND } from "@/lib/brand";
+import { appUrl } from "@/lib/brand";
 import { canDecide, confirmerFor, getClaims } from "@/lib/claims";
 import { closedThrough } from "@/lib/closing";
 import { getLedgerFor, getPairs, listMembers, summarize } from "@/lib/ledger";
@@ -149,16 +149,19 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
             {through && ` · closed up to ${fmtDay(through)}`}
           </p>
         </div>
-        <div className="relative grid grid-cols-2 border-t border-line text-sm">
-          <div className="border-r border-line px-5 py-4">
-            <p className="text-xs text-muted">You owe</p>
-            <p className={`mt-0.5 font-semibold tabular-nums ${b.totalOwe > 0.004 ? "text-danger" : "text-muted"}`}>{rs(b.totalOwe)}</p>
+        {/* Both ways only: with one side at zero, the big number already says it all. */}
+        {b.totalOwe > 0.004 && b.totalOwed > 0.004 && (
+          <div className="relative grid grid-cols-2 border-t border-line text-sm">
+            <div className="border-r border-line px-5 py-4">
+              <p className="text-xs text-muted">You owe</p>
+              <p className="mt-0.5 font-semibold text-danger tabular-nums">{rs(b.totalOwe)}</p>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-xs text-muted">Owed to you</p>
+              <p className="mt-0.5 font-semibold text-brand tabular-nums">{rs(b.totalOwed)}</p>
+            </div>
           </div>
-          <div className="px-5 py-4">
-            <p className="text-xs text-muted">Owed to you</p>
-            <p className={`mt-0.5 font-semibold tabular-nums ${b.totalOwed > 0.004 ? "text-brand" : "text-muted"}`}>{rs(b.totalOwed)}</p>
-          </div>
-        </div>
+        )}
       </section>
 
       {(b.owes.length > 0 || b.owed.length > 0) && (
@@ -176,7 +179,8 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
                     details={payTo.get(o.personId)}
                     tone="text-danger"
                     href={`${base}/settle?to=${o.personId}&amount=${o.amount}`}
-                    action="Pay"
+                    action="I paid"
+                    actionLabel={`I paid ${names.get(o.personId) ?? ""}`}
                   />
                 ))}
               </ul>
@@ -207,7 +211,8 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
                     })}
                     tone="text-brand"
                     href={`${base}/settle?from=${o.personId}&amount=${o.amount}`}
-                    action="Got paid"
+                    action="They paid"
+                    actionLabel={`${names.get(o.personId) ?? ""} paid me`}
                   />
                 ))}
               </ul>
@@ -215,28 +220,6 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
           )}
         </div>
       )}
-
-      <Link href={`${base}/with`} className="card-link flex items-center gap-3">
-        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-info-soft text-info-ink">
-          <UsersThree size={18} weight="duotone" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">You and everyone</p>
-          <p className="truncate text-sm text-muted">How each balance adds up, and history with people you&apos;re square with</p>
-        </div>
-        <ArrowRight size={18} className="text-muted" aria-hidden="true" />
-      </Link>
-
-      <Link href={`${base}/report`} className="card-link flex items-center gap-3">
-        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-strong">
-          <FileText size={18} weight="duotone" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">Reports</p>
-          <p className="truncate text-sm text-muted">Your week or month: what&apos;s open, what&apos;s settled, with whom · PDF</p>
-        </div>
-        <ArrowRight size={18} className="text-muted" aria-hidden="true" />
-      </Link>
 
       {meals && (
       <Link href={`${base}/meals`} className="card-link flex items-center gap-3">
@@ -263,7 +246,7 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
       <section>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-medium text-muted">Recent activity</h2>
-          <Link href={`${base}/account#history`} className="text-sm font-semibold text-brand">See all</Link>
+          <Link href={`${base}/activity`} className="text-sm font-semibold text-brand">See all</Link>
         </div>
         {rows.length === 0 ? (
           <EmptyState
@@ -278,27 +261,12 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
         )}
       </section>
 
-      <Link href={`${base}/insights`} className="card-link flex items-center gap-3">
-        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-strong">
-          <ChartBar size={18} weight="duotone" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">Insights</p>
-          <p className="truncate text-sm text-muted">Where the money went, how it&apos;s changing, and tips</p>
-        </div>
-        <ArrowRight size={18} className="text-muted" aria-hidden="true" />
-      </Link>
-
-      <Link href={`${base}/guide`} className="card-link flex items-center gap-3">
-        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-strong">
-          <BookOpenText size={18} weight="duotone" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">How {BRAND.name} works</p>
-          <p className="truncate text-sm text-muted">What it does, how to split and settle, and the weekly SMS</p>
-        </div>
-        <ArrowRight size={18} className="text-muted" aria-hidden="true" />
-      </Link>
+      <nav aria-label="More" className="grid grid-cols-4 gap-2">
+        <Shortcut href={`${base}/with`} icon={UsersThree} label="People" tone="bg-info-soft text-info-ink" />
+        <Shortcut href={`${base}/report`} icon={FileText} label="Reports" tone="bg-brand-soft text-brand-strong" />
+        <Shortcut href={`${base}/insights`} icon={ChartBar} label="Insights" tone="bg-brand-soft text-brand-strong" />
+        <Shortcut href={`${base}/guide`} icon={BookOpenText} label="Help" tone="bg-amber-soft text-amber-ink" />
+      </nav>
     </div>
   );
 }
@@ -313,6 +281,7 @@ function BalanceRow({
   tone,
   href,
   action,
+  actionLabel,
 }: {
   name: string;
   /** the page that shows how this amount adds up */
@@ -324,7 +293,9 @@ function BalanceRow({
   remind?: string;
   tone: string;
   href: string;
+  /** the button: records a payment (nobody is paid through the app) */
   action: string;
+  actionLabel: string;
 }) {
   return (
     <li className="flex items-center gap-3 py-2.5">
@@ -343,9 +314,21 @@ function BalanceRow({
           <BellRinging size={16} aria-hidden="true" />
         </ShareButton>
       )}
-      <Link href={href} className="btn-ghost shrink-0 px-3 py-1.5 text-xs">
+      <Link href={href} className="btn-ghost shrink-0 px-3 py-1.5 text-xs" aria-label={actionLabel}>
         {action}
       </Link>
     </li>
+  );
+}
+
+/** A small square link to a page that isn't used every day. */
+function Shortcut({ href, icon: Icon, label, tone }: { href: string; icon: typeof UsersThree; label: string; tone: string }) {
+  return (
+    <Link href={href} className="card-link flex flex-col items-center gap-1.5 px-1 py-3 text-center">
+      <span className={`inline-flex size-9 items-center justify-center rounded-xl ${tone}`}>
+        <Icon size={18} weight="duotone" aria-hidden="true" />
+      </span>
+      <span className="text-xs font-semibold">{label}</span>
+    </Link>
   );
 }

@@ -57,10 +57,10 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
       title: "Settle up",
       body: "Paid someone back in cash or by bank transfer? Record it so the debt clears.",
       steps: [
-        "On Home, tap Pay next to someone you owe (or Pay on the expense itself).",
+        "Pay them the usual way (cash, bank). Then on Home, tap I paid next to their name (or I paid on the expense itself).",
         "The amount is filled in. Change it if you paid part of it.",
         "Save. Your balance with them goes down by that amount.",
-        "Got paid? Tap Got paid next to the person who paid you.",
+        "Someone paid you? Tap They paid next to their name.",
         "Paying by bank? Tap Copy no. next to their bank details and paste it in your banking app. After you record it, Tell them sends a ready message.",
         "Someone slow to pay? Tap the bell next to their name for a friendly reminder you can send on WhatsApp, with your bank details in it.",
       ],
@@ -311,11 +311,11 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
             and no SMS fee is added for these.
           </Faq>
           <Faq q="Can I get my history into Excel?">
-            Yes. Account › History has a CSV download of everything that involves you. Insights has one for all of the
+            Yes. Home › Recent activity › See all has a CSV download of everything that involves you. Insights has one for all of the
             group&apos;s expenses in a month.
           </Faq>
           <Faq q="I paid someone outside the app. What now?">
-            Tap Pay next to them on Home, or record it from Account › Record a payment. Pick who you paid and the amount. It works for cash, bank transfers or anything else.
+            Tap I paid next to them on Home, or use Settle up. Pick who you paid and the amount. It works for cash, bank transfers or anything else.
           </Faq>
           <Faq q="I paid someone days ago and forgot to record it. What now?">
             Record it with the day you paid. A payment dated before today waits for the person you paid to confirm they got

@@ -157,42 +157,43 @@ export function ExpenseForm({ me, people, budgets, categories, today, canAddGues
         {scanEnabled && <BillScan onScanned={applyScan} />}
 
         <section className="card space-y-4">
+          {/* Amount first: it's the one thing every expense needs, and the number people remember. */}
           <div>
-            <label className="label" htmlFor="title">What was it for?</label>
-            <input
-              id="title"
-              name="title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="input"
-              placeholder="Uber to the client meeting"
-              required
-              maxLength={80}
-            />
+            <label className="label" htmlFor="amount">How much? (Rs.)</label>
+            {splitType === "items" ? (
+              <>
+                <input id="amount" className="input text-2xl font-semibold" value={total ? String(total) : ""} placeholder="From the items" readOnly />
+                <p className="mt-1 text-xs text-muted">Adds up from the items below</p>
+              </>
+            ) : (
+              <input
+                id="amount"
+                name="amount"
+                inputMode="decimal"
+                className="input text-2xl font-semibold"
+                placeholder="1200"
+                value={amount}
+                onChange={(e) => setAmount(num(e.target.value))}
+                required
+              />
+            )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
             <div>
-              <label className="label" htmlFor="amount">Amount (Rs.)</label>
-              {splitType === "items" ? (
-                <>
-                  <input id="amount" className="input text-lg font-semibold" value={total ? String(total) : ""} placeholder="From the items" readOnly />
-                  <p className="mt-1 text-xs text-muted">Adds up from the items below</p>
-                </>
-              ) : (
-                <input
-                  id="amount"
-                  name="amount"
-                  inputMode="decimal"
-                  className="input text-lg font-semibold"
-                  placeholder="1200"
-                  value={amount}
-                  onChange={(e) => setAmount(num(e.target.value))}
-                  required
-                />
-              )}
+              <label className="label" htmlFor="title">What was it for?</label>
+              <input
+                id="title"
+                name="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="input"
+                placeholder="Uber to the client meeting"
+                required
+                maxLength={80}
+              />
             </div>
             <div>
-              <label className="label" htmlFor="expense_date">Date</label>
+              <label className="label" htmlFor="expense_date">When?</label>
               <input
                 id="expense_date"
                 name="expense_date"
@@ -203,7 +204,11 @@ export function ExpenseForm({ me, people, budgets, categories, today, canAddGues
                 className="input"
                 required
               />
-              {closedThrough && <p className="mt-1 text-xs text-muted">Closed up to {fmtDay(closedThrough)}</p>}
+              {/* The picker shows 12/04 in some phones' formats: say the day in words. */}
+              <p className="mt-1 text-xs text-muted">
+                {date === today ? "Today" : date === addDays(today, -1) ? "Yesterday" : date ? fmtDay(date) : ""}
+                {closedThrough && ` · closed up to ${fmtDay(closedThrough)}`}
+              </p>
             </div>
           </div>
           <div>
@@ -368,7 +373,6 @@ export function ExpenseForm({ me, people, budgets, categories, today, canAddGues
                     </span>
                     <span className="min-w-0 truncate font-medium">
                       {p.id === me ? "You" : p.full_name}
-                      {!p.registered && <span className="ml-2 pill bg-surface-2 text-muted">SMS only</span>}
                     </span>
                   </button>
                   {on &&
@@ -551,10 +555,14 @@ export function ExpenseForm({ me, people, budgets, categories, today, canAddGues
           </section>
         )}
 
-        <section className="card">
-          <label className="label" htmlFor="note">Note (optional)</label>
+        {/* Closed until wanted; <details> keeps the field in the form either way. */}
+        <details className="card group" open={!!expense?.note}>
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-brand group-open:mb-2 group-open:text-ink">
+            <Plus size={13} className="group-open:hidden" aria-hidden="true" /> Add a note
+          </summary>
+          <label className="sr-only" htmlFor="note">Note</label>
           <textarea id="note" name="note" rows={2} defaultValue={expense?.note ?? ""} className="input" placeholder="Bill photo is in the group chat" />
-        </section>
+        </details>
 
         <FormMessage state={state} />
         <div className="sticky bottom-20 z-10 md:bottom-4">
