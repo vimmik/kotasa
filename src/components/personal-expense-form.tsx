@@ -2,12 +2,22 @@
 
 import { useActionState, useState } from "react";
 import { savePersonalExpense } from "@/app/actions/personal";
+import { autoBudget, type PickBudget } from "@/lib/budget-pick";
 import { currencySymbol, money } from "@/lib/currency";
 import type { PCategory } from "@/lib/personal";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/ui";
 import { ICONS } from "@/components/bits";
+import { BudgetChoice } from "@/components/budget-choice";
 
-type Entry = { id: string; amount: number; title: string; category: string; spent_on: string; note: string | null };
+type Entry = {
+  id: string;
+  amount: number;
+  title: string;
+  category: string;
+  spent_on: string;
+  note: string | null;
+  budget_id: string | null;
+};
 
 /** The full form: for editing an entry, or adding one with a note or an older date. */
 export function PersonalExpenseForm({
@@ -15,16 +25,25 @@ export function PersonalExpenseForm({
   currency,
   today,
   entry,
+  budgets = [],
+  payday = null,
 }: {
   categories: PCategory[];
   currency: string;
   today: string;
   entry?: Entry;
+  /** Your active budgets (and the entry's own, if it was removed). Two or more: you pick one. */
+  budgets?: PickBudget[];
+  payday?: number | null;
 }) {
   const [state, action] = useActionState(savePersonalExpense, null);
   const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
   const shown = categories.filter((c) => !c.archived || c.key === entry?.category);
   const [category, setCategory] = useState(entry?.category ?? "food");
+  const [date, setDate] = useState(entry?.spent_on ?? today);
+  const [budget, setBudget] = useState<string | null>(entry?.budget_id ?? null);
+  const auto = autoBudget(category, date, budgets, payday)?.id ?? null;
+  const inBudget = budget ?? auto;
   const total = Number(amount) || 0;
 
   return (
@@ -51,7 +70,16 @@ export function PersonalExpenseForm({
         </div>
         <div>
           <label className="label" htmlFor="spent_on">Date</label>
-          <input id="spent_on" name="spent_on" type="date" max={today} defaultValue={entry?.spent_on ?? today} className="input" required />
+          <input
+            id="spent_on"
+            name="spent_on"
+            type="date"
+            max={today}
+            defaultValue={entry?.spent_on ?? today}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="input"
+            required
+          />
         </div>
       </div>
       <div>
@@ -74,6 +102,16 @@ export function PersonalExpenseForm({
           })}
         </div>
       </div>
+      {budgets.length > 1 && (
+        <div>
+          <span className="label">Budget</span>
+          <input type="hidden" name="budget" value={budget ?? ""} />
+          <BudgetChoice budgets={budgets} current={inBudget} auto={auto} onPick={setBudget} />
+          <p className="mt-1.5 text-xs text-muted">
+            {inBudget ? "It counts in this budget only." : "Not in any budget. Tap one to count it there."}
+          </p>
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="note">Note (optional)</label>
         <textarea id="note" name="note" rows={2} defaultValue={entry?.note ?? ""} className="input" maxLength={300} />

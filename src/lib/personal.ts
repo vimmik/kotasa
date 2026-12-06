@@ -3,9 +3,10 @@ import { cache } from "react";
 import { getMemberships, requireProfile } from "@/lib/auth";
 import { meDb } from "@/lib/me-db";
 import { createAdminClient } from "@/lib/supabase/server";
+import { budgetFor } from "@/lib/budget-pick";
 import { closedPeriods, daysBetween, endOfMonth, periodRange, suggestBudget, type Period, type Range } from "@/lib/periods";
 
-export { suggestBudget };
+export { budgetFor, suggestBudget };
 import { addDays, nowColombo } from "@/lib/time";
 import { round2, type Profile } from "@/lib/types";
 import type { History } from "@/lib/quick-add";
@@ -42,6 +43,8 @@ export type SpendRow = {
   /** false: a group share in another currency, listed but never added to totals */
   counted: boolean;
   created_at: string;
+  /** Your own entries: the budget you put it in. null = picked by budgetFor(). */
+  budget_id?: string | null;
 };
 
 export type MeContext = { profile: Profile; currency: string; categories: PCategory[] };
@@ -115,12 +118,17 @@ export type BudgetStatus = {
   state: "upcoming" | "active" | "ended";
 };
 
-function inBudget(b: PBudget, r: SpendRow) {
-  return r.counted && (!b.categories || b.categories.includes(r.category));
+/** The rows that count in this budget. */
+export function rowsIn(b: PBudget, rows: SpendRow[], budgets: PBudget[], payday: number | null) {
+  const all = budgets.some((x) => x.id === b.id) ? budgets : [...budgets, b];
+  return rows.filter((r) => budgetFor(r, all, payday) === b.id);
 }
 
-function sumIn(b: PBudget, rows: SpendRow[], r: Range) {
-  return round2(rows.reduce((s, x) => (x.spent_on >= r.start && x.spent_on <= r.end && inBudget(b, x) ? s + x.amount : s), 0));
+/** How far back a trip budget looks for things put in it before it starts (tickets, bookings). */
+const TRIP_LEAD_DAYS = 120;
+
+function sumIn(rows: SpendRow[], r: Range) {
+  return round2(rows.reduce((s, x) => (x.spent_on >= r.start && x.spent_on <= r.end ? s + x.amount : s), 0));
 }
 
 /** The dates to load spending for so every budget's status (rollover included) can be worked out. */
@@ -130,7 +138,12 @@ export function spendWindow(budgets: PBudget[], today: string, payday: number | 
   for (const b of budgets) {
     const opts = { payday, startsOn: b.starts_on, endsOn: b.ends_on };
     const cur = periodRange(b.period, today, opts);
-    const from = b.rollover === "carry" ? periodRange(b.period, b.starts_on, opts).start : cur.start;
+    const from =
+      b.period === "custom"
+        ? addDays(b.starts_on, -TRIP_LEAD_DAYS)
+        : b.rollover === "carry"
+          ? periodRange(b.period, b.starts_on, opts).start
+          : cur.start;
     if (from < start) start = from;
     if (cur.end > end) end = cur.end;
   }
@@ -140,19 +153,29 @@ export function spendWindow(budgets: PBudget[], today: string, payday: number | 
 /**
  * Where a budget stands today. Rollover "carry" adds what was left (or takes what was overspent)
  * in every closed period since the budget started (rule 5 in docs/personal-budget-plan.md).
+ * `budgets` = all your active budgets: each row counts in one of them only (budgetFor).
  */
-export function budgetStatus(b: PBudget, rows: SpendRow[], today: string, payday: number | null): BudgetStatus {
+export function budgetStatus(
+  b: PBudget,
+  rows: SpendRow[],
+  budgets: PBudget[],
+  today: string,
+  payday: number | null,
+): BudgetStatus {
   const opts = { payday, startsOn: b.starts_on, endsOn: b.ends_on };
+  const mine = rowsIn(b, rows, budgets, payday);
   const range = periodRange(b.period, today, opts);
   let carry = 0;
   if (b.rollover === "carry") {
-    for (const r of closedPeriods(b.period, b.starts_on, today, opts)) carry += b.amount - sumIn(b, rows, r);
+    for (const r of closedPeriods(b.period, b.starts_on, today, opts)) carry += b.amount - sumIn(mine, r);
   }
   carry = round2(carry);
   const limit = round2(b.amount + carry);
-  const spent = sumIn(b, rows, range);
+  // A trip budget has one period: everything put in it counts, also what was bought before it
+  // started. (What lands in it by itself is already limited to its dates, see budgetFor.)
+  const spent = b.period === "custom" ? sumIn(mine, { start: "0000-01-01", end: "9999-12-31" }) : sumIn(mine, range);
   const state = today < range.start ? "upcoming" : today > range.end ? "ended" : "active";
-  const spentToday = state === "active" ? sumIn(b, rows, { start: today, end: today }) : 0;
+  const spentToday = state === "active" ? sumIn(mine, { start: today, end: today }) : 0;
   const daysLeft = state === "active" ? daysBetween(today, range.end) : 0;
   const perDay = daysLeft ? round2((limit - (spent - spentToday)) / daysLeft) : 0;
   const elapsed = state === "active" ? daysBetween(range.start, today) : daysBetween(range.start, range.end);

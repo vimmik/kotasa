@@ -442,7 +442,7 @@ export function createKotasaServer(caller: McpCaller) {
           currency: profile.currency ?? "LKR",
           today,
           budgets: budgets.map((b) => {
-            const s = budgetStatus(b, rows, today, profile.payday);
+            const s = budgetStatus(b, rows, budgets, today, profile.payday);
             return {
               name: b.name,
               main: b.is_main,

@@ -48,7 +48,7 @@ export default async function MeInsights(props: PageProps<"/me/insights">) {
     own: r.source === "manual",
   }));
   const a = analyse(entries, { month: m, today, span });
-  const status = main ? budgetStatus(main, rows, today, profile.payday) : null;
+  const status = main && budgets ? budgetStatus(main, rows, budgets, today, profile.payday) : null;
   const label = new Map(categories.map((c) => [c.key, c.label]));
 
   const link = (q: { m?: string; src?: Source; span?: number }) => {

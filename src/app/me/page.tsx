@@ -21,7 +21,7 @@ export default async function MeToday() {
 
   const main = budgets.find((b) => b.is_main);
   const others = budgets.filter((b) => !b.is_main);
-  const status = main ? budgetStatus(main, rows, today, profile.payday) : null;
+  const status = main ? budgetStatus(main, rows, budgets, today, profile.payday) : null;
   const monthSpent = rows.reduce((s, r) => (r.counted && r.spent_on >= startOfMonth(today) && r.spent_on <= today ? s + r.amount : s), 0);
   const recent = rows.filter((r) => r.spent_on <= today).slice(0, 8);
   const foreign = rows.filter((r) => !r.counted && r.spent_on >= startOfMonth(today));
@@ -86,6 +86,8 @@ export default async function MeToday() {
         starters={starterChips()}
         today={today}
         currency={currency}
+        budgets={budgets}
+        payday={profile.payday}
       />
 
       {others.length > 0 && (
@@ -96,7 +98,7 @@ export default async function MeToday() {
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
             {others.map((b) => {
-              const s = budgetStatus(b, rows, today, profile.payday);
+              const s = budgetStatus(b, rows, budgets, today, profile.payday);
               return (
                 <li key={b.id}>
                   <Link href={`/me/budgets/${b.id}`} className="card-link block space-y-2">

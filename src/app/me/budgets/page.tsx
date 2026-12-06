@@ -46,7 +46,7 @@ export default async function Budgets() {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {budgets.map((b) => {
-            const s = budgetStatus(b, rows, today, profile.payday);
+            const s = budgetStatus(b, rows, budgets, today, profile.payday);
             return (
               <li key={b.id}>
                 <Link href={`/me/budgets/${b.id}`} className="card-link block space-y-3">
@@ -65,7 +65,7 @@ export default async function Budgets() {
                       <span className="pill shrink-0 bg-surface-2 text-muted">{money(s.perDay, currency)}/day</span>
                     )}
                   </div>
-                  {s.state === "upcoming" ? (
+                  {s.state === "upcoming" && s.spent < 0.005 ? (
                     <p className="text-sm text-muted">Starts {fmtDay(s.range.start)}</p>
                   ) : (
                     <MeBar spent={s.spent} limit={s.limit} currency={currency} label={`${b.name} used`} />
