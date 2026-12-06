@@ -69,6 +69,8 @@ export type OrgSettings = {
   report_monthly?: boolean;
   report_weekday?: number;
   report_hour?: number;
+  /** SMS paid for with credits bought from Vimmik (20261206000300); missing or false = free, as before */
+  sms_prepaid?: boolean;
 };
 
 export type SmsFrequency = "daily" | "weekly" | "monthly";

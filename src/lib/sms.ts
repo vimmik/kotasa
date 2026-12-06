@@ -4,6 +4,7 @@ import { orgDb } from "@/lib/org-db";
 import { getPairs, listMembers, summarize } from "@/lib/ledger";
 import { appUrl, BRAND } from "@/lib/brand";
 import { payDetailsFor } from "@/lib/pay-details";
+import { chargeSms, giveBackCredits } from "@/lib/sms-credits";
 import { addDays, daysInMonth, fmtDay, fmtMonth, fmtWeek, isoWeekday, todayColombo } from "@/lib/time";
 import { round2, type Org, type OrgSettings, type SmsFrequency } from "@/lib/types";
 
@@ -88,9 +89,17 @@ async function sendViaNotifyLk(to94: string, message: string): Promise<SendResul
   }
 }
 
-/** One-off test SMS so an admin can check the provider keys before turning SMS on. */
-export function sendTestSms(to94: string, groupName: string) {
-  return sendSms(to94, `${BRAND.name} test SMS for ${groupName}. If you got this, SMS sending works.`);
+/**
+ * One-off test SMS so an admin can check the provider keys before turning SMS on.
+ * A prepaid group pays for it with credits like any other SMS.
+ */
+export async function sendTestSms(to94: string, group: SmsGroup): Promise<SendResult & { noCredits?: boolean }> {
+  const message = `${BRAND.name} test SMS for ${group.org.name}. If you got this, SMS sending works.`;
+  const charge = await chargeSms(group.org, group.settings, smsParts(message), "Test SMS");
+  if (!charge.ok) return { ok: false, response: "No SMS credits left", noCredits: true };
+  const res = await sendSms(to94, message);
+  if (!res.ok && charge.taken) await giveBackCredits(group.org.id, charge.taken, "Test SMS failed");
+  return res;
 }
 
 const n = (x: number) => round2(x).toLocaleString("en-LK");
@@ -219,7 +228,15 @@ export async function buildWeeklyMessages(weekStart: string, g: SmsGroup): Promi
   });
 }
 
-export type SmsRunSummary = { sent: number; failed: number; dryRun: number; skipped: number; capped: number };
+export type SmsRunSummary = {
+  sent: number;
+  failed: number;
+  dryRun: number;
+  skipped: number;
+  capped: number;
+  /** not sent: the group pays with credits and has none left */
+  noCredits: number;
+};
 
 /** SMS actually sent by this group so far this calendar month (Colombo time), report SMS included. */
 export async function sentThisMonth(orgId: string) {
@@ -248,7 +265,7 @@ export async function sendWeeklySms(opts: {
   const { org, settings } = group;
   const db = orgDb(org.id);
   const previews = await buildWeeklyMessages(weekStart, group);
-  const summary: SmsRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0 };
+  const summary: SmsRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0, noCredits: 0 };
   // Safety net while SMS is free to groups: never send more than the monthly cap.
   let budgetLeft = settings.sms_enabled ? settings.sms_monthly_cap - (await sentThisMonth(org.id)) : Infinity;
 
@@ -272,10 +289,17 @@ export async function sendWeeklySms(opts: {
       status = "dry_run";
       response = "SMS sending is OFF in settings (dry run)";
     } else {
+      // A prepaid group pays first; no credits, no SMS (and nothing logged, so it goes out later).
+      const charge = await chargeSms(org, settings, smsParts(p.message), "Balance SMS");
+      if (!charge.ok) {
+        summary.noCredits++;
+        continue;
+      }
       const res = await sendSms(p.phone, p.message);
       status = res.ok ? "sent" : "failed";
       response = res.response;
       if (res.ok) budgetLeft--;
+      else if (charge.taken) await giveBackCredits(org.id, charge.taken, "Balance SMS failed");
     }
 
     await db.insert("sms_logs", {

@@ -1,6 +1,7 @@
 import type { OrgContext } from "@/lib/auth";
 
-export type AdminLink = { href: string; label: string };
+/** `exact`: only this path itself, not the pages under it (an overview tab at the section's root). */
+export type AdminLink = { href: string; label: string; exact?: boolean };
 
 /** Admin tabs this member may open, in order. The first one is where /admin lands. */
 export function adminLinks(ctx: OrgContext): AdminLink[] {

@@ -11,6 +11,7 @@ import { isPermission } from "@/lib/permissions";
 import { isValidPin, normalizePhone } from "@/lib/phone";
 import { hasReportSettings, sendReportSms } from "@/lib/report-sms";
 import { sendTestSms, sendWeeklySms } from "@/lib/sms";
+import { isPrepaid, platformSettings } from "@/lib/sms-credits";
 import { isValidDate, todayColombo, weekStart } from "@/lib/time";
 import { CATEGORY_ICON_NAMES, round2, type ActionState, type Member, type Role } from "@/lib/types";
 
@@ -269,8 +270,11 @@ export async function sendSmsNow(_: ActionState, f: FormData): Promise<ActionSta
     s.failed && `${s.failed} failed`,
     s.skipped && `${s.skipped} skipped (no mobile number)`,
     s.capped && `${s.capped} not sent (monthly SMS limit reached)`,
+    s.noCredits && `${s.noCredits} not sent (no SMS credits left, buy more below)`,
   ].filter(Boolean);
-  return s.failed || s.capped ? { error: parts.join(", ") } : { ok: true, message: parts.join(", ") || "Nothing to send" };
+  return s.failed || s.capped || s.noCredits
+    ? { error: parts.join(", ") }
+    : { ok: true, message: parts.join(", ") || "Nothing to send" };
 }
 
 /** Send this week's (or this month's) report SMS now to everyone due one. No fee; one per person per period. */
@@ -288,8 +292,11 @@ export async function sendReportSmsNow(_: ActionState, f: FormData): Promise<Act
     s.failed && `${s.failed} failed`,
     s.skipped && `${s.skipped} skipped (already sent, or no mobile number)`,
     s.capped && `${s.capped} not sent (monthly SMS limit reached)`,
+    s.noCredits && `${s.noCredits} not sent (no SMS credits left, buy more below)`,
   ].filter(Boolean);
-  return s.failed || s.capped ? { error: parts.join(", ") } : { ok: true, message: parts.join(", ") || "Nobody had anything this period" };
+  return s.failed || s.capped || s.noCredits
+    ? { error: parts.join(", ") }
+    : { ok: true, message: parts.join(", ") || "Nobody had anything this period" };
 }
 
 /** Sends a test SMS to the admin's own number only, so nobody else can be messaged from here. */
@@ -298,10 +305,50 @@ export async function sendSmsTest(_: ActionState, f: FormData): Promise<ActionSt
   if (!can(ctx, "sms.send")) return denied("send SMS");
   const phone = ctx.member.phone;
   if (!phone) return { error: "Your member profile has no mobile number. Add one on the People page, then try again." };
-  const res = await sendTestSms(phone, ctx.org.name);
+  const res = await sendTestSms(phone, ctx);
+  if (res.noCredits) return { error: "This group has no SMS credits left. Buy some below, then try again." };
   return res.ok
     ? { ok: true, message: `Test SMS sent to your number. Check your phone.` }
     : { error: `The SMS provider said no: ${res.response}` };
+}
+
+// ---------------- SMS credits (prepaid groups) ----------------
+
+/** Ask Vimmik for SMS credits after paying for them. The platform admin approves in /ops. */
+export async function requestSmsCredits(_: ActionState, f: FormData): Promise<ActionState> {
+  const ctx = await requireMemberFromForm(f);
+  if (!can(ctx, "sms.send")) return denied("buy SMS credits");
+  if (!isPrepaid(ctx.settings)) return { error: "This group's SMS is free, so it doesn't need credits." };
+  const platform = await platformSettings();
+  if (!platform?.sms_credit_price) return { error: "Buying credits isn't open yet. Try again later." };
+  const credits = Number(str(f, "credits"));
+  if (!Number.isInteger(credits) || credits < 10 || credits > 100000)
+    return { error: "Buy between 10 and 100,000 credits (whole numbers)" };
+  const reference = str(f, "reference");
+  if (!reference) return { error: "Add the bank reference or a note, so the payment can be found" };
+  if (reference.length > 120) return { error: "Keep the reference under 120 characters" };
+  const db = orgDb(ctx.org.id);
+  const { count } = await db.select("sms_topups", "id", { count: "exact", head: true }).eq("status", "pending");
+  if ((count ?? 0) >= 3) return { error: "There are already 3 requests waiting. Wait for those to be checked first." };
+  const { error } = await db.insert("sms_topups", {
+    credits,
+    amount: round2(credits * platform.sms_credit_price),
+    reference,
+    requested_by: ctx.profile.id,
+  });
+  if (error) return { error: "Couldn't send the request. Try again." };
+  refresh();
+  return { ok: true, message: "Request sent. The credits are added once the payment is checked." };
+}
+
+/** Take back a request that hasn't been checked yet. */
+export async function cancelSmsTopup(f: FormData) {
+  const ctx = await requireMemberFromForm(f);
+  if (!can(ctx, "sms.send")) return;
+  const id = str(f, "id");
+  if (!UUID.test(id)) return;
+  await orgDb(ctx.org.id).update("sms_topups", { status: "cancelled" }).eq("id", id).eq("status", "pending");
+  refresh();
 }
 
 // ---------------- Group settings ----------------

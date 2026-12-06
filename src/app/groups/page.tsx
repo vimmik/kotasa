@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Hourglass, SignOut, Wallet } from "@phosphor-icons/react/ssr";
+import { ArrowRight, Gauge, Hourglass, SignOut, Wallet } from "@phosphor-icons/react/ssr";
 import { getMemberships, requireProfile } from "@/lib/auth";
 import { ORG_KINDS } from "@/lib/types";
 import { logout } from "@/app/actions/auth";
 import { LogoMark } from "@/components/brand";
 import { Avatar, Loading } from "@/components/bits";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AnnouncementBanner } from "@/components/announcement-banner";
 import { CreateGroupForm } from "./create-group-form";
 import { AcrossGroups } from "./across-groups";
 
@@ -39,6 +40,7 @@ async function Groups() {
 
   return (
     <div className="stagger space-y-6">
+      <AnnouncementBanner profileId={profile.id} className="" />
       <div>
         <p className="text-sm text-muted">Hi {profile.full_name.split(" ")[0]}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">Your groups</h1>
@@ -54,6 +56,19 @@ async function Groups() {
         </span>
         <ArrowRight size={18} className="text-muted" aria-hidden="true" />
       </Link>
+
+      {profile.is_platform_admin && (
+        <Link href="/ops" className="card-link flex items-center gap-3">
+          <span className="inline-flex size-11 items-center justify-center rounded-[32%] bg-surface-2 text-ink">
+            <Gauge size={20} weight="duotone" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Kotasa ops</span>
+            <span className="text-xs text-muted">Usage, SMS credits and updates for the whole app</span>
+          </span>
+          <ArrowRight size={18} className="text-muted" aria-hidden="true" />
+        </Link>
+      )}
 
       {active.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2">
