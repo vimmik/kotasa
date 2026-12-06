@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Megaphone, X } from "@phosphor-icons/react/ssr";
 import { dismissAnnouncementAction } from "@/app/actions/announcements";
-import { liveAnnouncementFor, type Announcement } from "@/lib/announcements";
+import { linkKind, liveAnnouncementFor, type Announcement } from "@/lib/announcements";
 
 /** The newest update from Kotasa this person hasn't closed, at the top of Me, Groups and every group. */
 export async function AnnouncementBanner({ profileId, className }: { profileId: string; className?: string }) {
@@ -19,7 +19,7 @@ export function AnnouncementCard({
   preview?: boolean;
   className?: string;
 }) {
-  const internal = a.link?.startsWith("/");
+  const kind = linkKind(a.link);
   return (
     <aside
       aria-label="Update from Kotasa"
@@ -30,7 +30,8 @@ export function AnnouncementCard({
         <p className="font-semibold">{a.title}</p>
         {a.body && <p className="mt-0.5 text-sm whitespace-pre-line">{a.body}</p>}
         {a.link &&
-          (internal ? (
+          kind &&
+          (kind === "internal" ? (
             <Link href={a.link} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold underline">
               Read more <ArrowRight size={14} aria-hidden="true" />
             </Link>

@@ -14,6 +14,17 @@ export type Announcement = {
   created_at: string;
 };
 
+/**
+ * Where an update's link goes: a page in Kotasa ("/me"), another site ("https://…"), or nowhere.
+ * "//site" and "/\site" start with "/" but browsers open another site, so they don't count.
+ */
+export function linkKind(link: string | null | undefined): "internal" | "external" | null {
+  if (!link) return null;
+  if (/^\/(?![/\\])/.test(link)) return "internal";
+  if (link.startsWith("https://")) return "external";
+  return null;
+}
+
 /** The newest live update this person hasn't closed yet, or null (also before the migration). */
 export async function liveAnnouncementFor(profileId: string): Promise<Announcement | null> {
   const db = createAdminClient();

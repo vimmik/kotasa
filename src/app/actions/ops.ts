@@ -10,6 +10,7 @@ import {
   savePlatformSettings,
   setPrepaid,
 } from "@/lib/ops";
+import { linkKind } from "@/lib/announcements";
 import type { ActionState } from "@/lib/types";
 
 // /ops actions. Each one checks the platform admin again: a hidden field never decides who may.
@@ -81,7 +82,7 @@ export async function createAnnouncementAction(_: ActionState, f: FormData): Pro
   const days = str(f, "days");
   if (!title || title.length > 120) return { error: "Give the update a title (up to 120 characters)" };
   if (body.length > 600) return { error: "Keep the text under 600 characters" };
-  if (link && (link.length > 300 || !(link.startsWith("https://") || link.startsWith("/"))))
+  if (link && (link.length > 300 || !linkKind(link)))
     return { error: "A link starts with https:// or / (a page in Kotasa)" };
   const n = days ? Number(days) : null;
   if (n !== null && (!Number.isInteger(n) || n < 1 || n > 365)) return { error: "Show it for 1 to 365 days, or leave it empty" };

@@ -4,7 +4,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { todayColombo } from "@/lib/time";
 import type { Announcement } from "@/lib/announcements";
-import type { Topup } from "@/lib/sms-credits";
+import { creditsLeft, type Topup } from "@/lib/sms-credits";
 import type { Profile } from "@/lib/types";
 
 // /ops: Kotasa's own admin panel (Kavi, 2026-12-06). Only the platform admin
@@ -199,6 +199,12 @@ export async function decideTopup(admin: Profile, id: string, approve: boolean, 
 
 /** Give (or, with a minus number, take back) credits by hand. */
 export async function giveCredits(admin: Profile, orgId: string, credits: number, note: string): Promise<Result> {
+  if (credits < 0) {
+    // Never below zero: a group can't owe credits.
+    const left = await creditsLeft(orgId);
+    if (left === null) return { error: "Couldn't read this group's credits. Try again." };
+    if (-credits > left) return { error: `This group has only ${left} credits left, so take back ${left} at most.` };
+  }
   const { error } = await createAdminClient()
     .from("sms_credit_entries")
     .insert({ org_id: orgId, credits, kind: credits > 0 ? "gift" : "adjust", note: note || null, created_by: admin.id });
