@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Remind about Next.js upgrades only when the installed version has a security advisory
+    // (the default, set by the 16.4.3 -> 16.5.0 security upgrade).
+    agentUpgrade: "security",
     // Bill photos for "Scan a bill" are shrunk in the browser first (about 0.5 MB); this leaves room.
     serverActions: { bodySizeLimit: "2mb" },
   },
