@@ -8,6 +8,7 @@ import { LogoMark } from "@/components/brand";
 import { BottomNav, TopNav, type NavConfig } from "@/components/app-nav";
 import { GroupSwitcher } from "@/components/group-switcher";
 import { Avatar, Loading } from "@/components/bits";
+import { AnnouncementBanner } from "@/components/announcement-banner";
 
 export default function GroupLayout({ children, params }: LayoutProps<"/g/[slug]">) {
   return (
@@ -75,6 +76,7 @@ async function Gate({ children, params }: { children: React.ReactNode; params: L
         </div>
       </header>
       <main id="main" className="mx-auto max-w-5xl px-4 pt-5 pb-28 md:pb-12">
+        <AnnouncementBanner profileId={ctx.profile.id} />
         {children}
       </main>
       <BottomNav config={nav} />

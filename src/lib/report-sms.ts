@@ -7,7 +7,8 @@ import { getPairs, listMembers, summarize } from "@/lib/ledger";
 import { appUrl, BRAND } from "@/lib/brand";
 import { orgDb } from "@/lib/org-db";
 import { readAll } from "@/lib/paged";
-import { sendSms, sentThisMonth, SMS_MAX_CHARS, type SmsGroup } from "@/lib/sms";
+import { sendSms, sentThisMonth, SMS_MAX_CHARS, smsParts, type SmsGroup } from "@/lib/sms";
+import { chargeSms, giveBackCredits } from "@/lib/sms-credits";
 import { addDays, daysInMonth, fmtMonth, fmtWeek, isoWeekday, weekStart } from "@/lib/time";
 import { round2, type OrgSettings } from "@/lib/types";
 
@@ -105,7 +106,15 @@ export async function buildReportMessages(g: SmsGroup, kind: ReportKind, date: s
     });
 }
 
-export type ReportRunSummary = { sent: number; failed: number; dryRun: number; skipped: number; capped: number };
+export type ReportRunSummary = {
+  sent: number;
+  failed: number;
+  dryRun: number;
+  skipped: number;
+  capped: number;
+  /** not sent: the group pays with credits and has none left */
+  noCredits: number;
+};
 
 /** Send this period's report SMS to everyone due one (or to `memberIds`). Never adds an SMS fee. */
 export async function sendReportSms(opts: {
@@ -119,7 +128,7 @@ export async function sendReportSms(opts: {
   const { org, settings } = group;
   const p = reportPeriodFor(kind, date);
   const previews = await buildReportMessages(group, kind, date);
-  const summary: ReportRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0 };
+  const summary: ReportRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0, noCredits: 0 };
   let budgetLeft = settings.sms_enabled ? settings.sms_monthly_cap - (await sentThisMonth(org.id)) : Infinity;
 
   for (const r of previews) {
@@ -139,11 +148,20 @@ export async function sendReportSms(opts: {
     }
     let status: "sent" | "failed" | "dry_run" = "dry_run";
     let response = "SMS sending is OFF in settings (dry run)";
+    let taken = 0;
     if (settings.sms_enabled) {
+      // A prepaid group pays first; no credits, no SMS.
+      const charge = await chargeSms(org, settings, smsParts(r.message), "Report SMS");
+      if (!charge.ok) {
+        summary.noCredits++;
+        continue;
+      }
+      taken = charge.taken;
       const res = await sendSms(r.phone, r.message);
       status = res.ok ? "sent" : "failed";
       response = res.response;
       if (res.ok) budgetLeft--;
+      else if (taken) await giveBackCredits(org.id, taken, "Report SMS failed");
     }
     const { error } = await orgDb(org.id).insert("report_sms_logs", {
       person_id: r.personId,
