@@ -172,6 +172,9 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              shared with the public b/[token]/with/[id]
   export/route.ts            CSV downloads: ?type=history (my lines, all time), ?type=expenses&month=YYYY-MM
                              (lib/export.ts; lib/csv.ts toCsv guards against spreadsheet formulas)
+  payments/                  Payments (Home): every payment I made or got, all time (?show=paid|got, ?with=ID), totals,
+                             "waiting to be confirmed" claims, and per payment what it paid off: FIFO per person
+                             (walkEntries' `paidOff`), also costs it covered in advance, the unused part explained (lib/payments.ts)
   activity/                  your activity: every line that involves you, all time, + CSV (Home › Recent activity › See all)
   account/                   profile, theme, PIN, bill link, link to activity, leave group
   guide/                     "How Kotasa works": idea, benefits, balance example, per-feature steps (only enabled

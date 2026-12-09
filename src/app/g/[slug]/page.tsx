@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BellRinging, BookOpenText, ChartBar, CheckCircle, Clock, FileText, ForkKnife, PaperPlaneTilt, UsersThree } from "@phosphor-icons/react/ssr";
+import { ArrowRight, BellRinging, BookOpenText, ChartBar, CheckCircle, Clock, FileText, ForkKnife, HandCoins, PaperPlaneTilt, UsersThree } from "@phosphor-icons/react/ssr";
 import { can, requireMember } from "@/lib/auth";
 import { appUrl } from "@/lib/brand";
 import { canDecide, confirmerFor, getClaims } from "@/lib/claims";
@@ -261,8 +261,9 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
         )}
       </section>
 
-      <nav aria-label="More" className="grid grid-cols-4 gap-2">
+      <nav aria-label="More" className="grid grid-cols-5 gap-1.5 sm:gap-2">
         <Shortcut href={`${base}/with`} icon={UsersThree} label="People" tone="bg-info-soft text-info-ink" />
+        <Shortcut href={`${base}/payments`} icon={HandCoins} label="Payments" tone="bg-info-soft text-info-ink" />
         <Shortcut href={`${base}/report`} icon={FileText} label="Reports" tone="bg-brand-soft text-brand-strong" />
         <Shortcut href={`${base}/insights`} icon={ChartBar} label="Insights" tone="bg-brand-soft text-brand-strong" />
         <Shortcut href={`${base}/guide`} icon={BookOpenText} label="Help" tone="bg-amber-soft text-amber-ink" />

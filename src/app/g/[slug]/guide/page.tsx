@@ -63,6 +63,7 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
         "Someone paid you? Tap They paid next to their name.",
         "Paying by bank? Tap Copy no. next to their bank details and paste it in your banking app. After you record it, Tell them sends a ready message.",
         "Someone slow to pay? Tap the bell next to their name for a friendly reminder you can send on WhatsApp, with your bank details in it.",
+        "Want to look back? Home › Payments lists everything you paid and got, and tap a payment to see which expenses it paid off.",
       ],
       href: `${base}/settle`,
       cta: "Record a payment",
