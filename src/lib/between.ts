@@ -25,6 +25,8 @@ export type Entry = {
   /** the day it was fully evened out, and whether a payment did it */
   settledOn: string | null;
   settledBy: "payment" | "other" | null;
+  /** the older open amounts this entry evened out, oldest first (so a payment says what it paid for) */
+  paidOff: { key: string; amount: number }[];
 };
 
 /**
@@ -47,6 +49,7 @@ export function walkEntries(rows: LedgerRow[], me: string): Entry[] {
       open: 0,
       settledOn: null,
       settledBy: null,
+      paidOff: [],
     };
     e.rows.push(r);
     e.value += r.creditor === me ? Number(r.amount) : -Number(r.amount);
@@ -76,6 +79,7 @@ export function walkEntries(rows: LedgerRow[], me: string): Entry[] {
       const use = Math.min(head.open, left);
       head.open = round2(head.open - use);
       left = round2(left - use);
+      e.paidOff.push({ key: head.key, amount: round2(use) });
       if (head.open < EPS) {
         head.open = 0;
         head.settledOn = e.date;

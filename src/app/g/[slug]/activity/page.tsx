@@ -50,6 +50,11 @@ export default async function ActivityPage(props: PageProps<"/g/[slug]/activity"
         </div>
       )}
       <p className="text-center text-sm text-muted">
+        Just the payments, and what each one was for?{" "}
+        <Link href={`${base}/payments`} className="font-semibold text-brand">
+          See Payments
+        </Link>
+        <br />
         Want a week or a month on one page?{" "}
         <Link href={`${base}/report`} className="font-semibold text-brand">
           See Reports
