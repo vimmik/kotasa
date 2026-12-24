@@ -97,10 +97,12 @@ export async function confirmClaim(orgId: string, id: string, by: string): Promi
   return row?.status === "confirmed" ? row.settlement_id : null;
 }
 
-/** Not received (by the confirmer) or cancelled (by whoever recorded it). Only while waiting. */
-export async function closeClaim(orgId: string, id: string, by: string, status: "declined" | "cancelled") {
-  return orgDb(orgId)
+/** Not received (by the confirmer) or cancelled (by whoever recorded it). Only while waiting; true when it did. */
+export async function closeClaim(orgId: string, id: string, by: string, status: "declined" | "cancelled"): Promise<boolean> {
+  const { data } = await orgDb(orgId)
     .update("settlement_claims", { status, decided_by: by, decided_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .select("id");
+  return !!data?.length;
 }

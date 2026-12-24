@@ -1,11 +1,11 @@
 import "server-only";
 // Payment SMS (Kavi, 2026-12-24): when someone marks a payment as paid, the person who got the money
-// gets an SMS; when it is marked as received, the person who paid gets one. Whoever did it never gets
+// gets an SMS; when it is marked as received or not received, the person who paid gets one. Whoever did it never gets
 // one about their own tap. No SMS fee. Counted in the group's monthly limit, credits when prepaid.
 // Best effort, called from after(): the payment itself never waits for, or fails with, an SMS.
 import { appUrl, BRAND } from "@/lib/brand";
 import { getPairs } from "@/lib/ledger";
-import { markedSms, receivedSms } from "@/lib/messages";
+import { declinedSms, markedSms, receivedSms } from "@/lib/messages";
 import { orgDb } from "@/lib/org-db";
 import { sendSms, sentThisMonth, SMS_MAX_CHARS, smsParts, type SmsGroup } from "@/lib/sms";
 import { chargeSms, giveBackCredits } from "@/lib/sms-credits";
@@ -65,6 +65,26 @@ export async function textPayer(g: SmsGroup, p: Payment) {
   await send(g, "received", p, payer, withLink(text, linkFor(g, payer)));
 }
 
+/** Marked as not received: tell the person who said they paid, so they can sort it out. */
+export async function textDeclined(g: SmsGroup, p: Payment) {
+  if (!paymentSmsOn(g.settings) || p.by === p.from) return;
+  const people = await getPeople(g, p);
+  const payer = people.get(p.from);
+  const to = people.get(p.to);
+  const by = people.get(p.by);
+  if (!payer || !to || !by) return;
+  const text = declinedSms({
+    app: BRAND.name,
+    group: g.org.name,
+    receiver: to.full_name,
+    by: by.full_name,
+    byIsReceiver: p.by === p.to,
+    amount: p.amount,
+    day: p.paidOn < todayColombo() ? fmtDay(p.paidOn) : undefined,
+  });
+  await send(g, "declined", p, payer, withLink(text, linkFor(g, payer)));
+}
+
 const hasApp = (m: Person) => !!m.profile_id && m.status === "active";
 
 /** The group's Home for people with the app, their own bill for everyone else. */
@@ -80,7 +100,7 @@ async function getPeople(g: SmsGroup, p: Payment) {
   return new Map(((data ?? []) as Person[]).map((m) => [m.id, m]));
 }
 
-async function send(g: SmsGroup, kind: "marked" | "received", p: Payment, to: Person, message: string) {
+async function send(g: SmsGroup, kind: "marked" | "received" | "declined", p: Payment, to: Person, message: string) {
   if (!to.phone || message.length > SMS_MAX_CHARS) return;
   const { org, settings } = g;
   const db = orgDb(org.id);

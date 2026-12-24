@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { DAY, freshDb, group } from "./db.mjs";
 
 const { needsConfirming } = await import("@/lib/claim-rule");
-const { markedSms, receivedSms } = await import("@/lib/messages");
+const { declinedSms, markedSms, receivedSms } = await import("@/lib/messages");
 const db = await freshDb();
 
 const claim = (g, from, to, amount, { by = from, date = DAY(0) } = {}) =>
@@ -63,8 +63,10 @@ test("one SMS per payment and person, counted in /ops, closed to browsers", asyn
     db.query("insert into payment_sms_logs (org_id, person_id, kind, ref_id, phone, message, status) values ($1, $2, $3, $4, '94770000000', 'x', 'sent')", [g.org, person, kind, ref]);
   await log("marked", g.kavi);
   await log("received", g.mahesh);
+  await log("declined", g.mahesh);
   await assert.rejects(log("marked", g.kavi), /payment_sms_logs_once_idx/);
-  assert.equal(await g.one("select sms_this_month from ops_group_usage(now() - interval '1 hour') where org_id = $1", [g.org]), 2);
+  await assert.rejects(log("other", g.kavi), /payment_sms_logs_kind_check/);
+  assert.equal(await g.one("select sms_this_month from ops_group_usage(now() - interval '1 hour') where org_id = $1", [g.org]), 3);
   assert.equal(await g.one("select has_table_privilege('authenticated', 'payment_sms_logs', 'select')"), false);
   assert.equal(await g.one("select relrowsecurity from pg_class where relname = 'payment_sms_logs'"), true);
   assert.equal(await g.one("select payment_sms from org_settings where org_id = $1", [g.org]), true);
@@ -81,6 +83,8 @@ test("what the SMS say, in one part each", () => {
     receivedSms({ app: "Kotasa", group: "Office", receiver: "Kavi D", amount: 1200, open: 0 }) + link,
     receivedSms({ app: "Kotasa", group: "Office", receiver: "Kavi D", amount: 1200, open: 300.5 }) + link,
     receivedSms({ app: "Kotasa", group: "Office", receiver: "Kavi D", amount: 1200, open: -50 }) + link,
+    declinedSms({ app: "Kotasa", group: "Office", receiver: "Kavi D", by: "Kavi D", byIsReceiver: true, amount: 1200 }) + link,
+    declinedSms({ app: "Kotasa", group: "Office", receiver: "Mahima G", by: "Kavi D", byIsReceiver: false, amount: 1200, day: "Mon 21 Dec" }),
   ];
   for (const t of texts) {
     assert.match(t, /^[\x20-\x7E]+$/);
@@ -90,5 +94,7 @@ test("what the SMS say, in one part each", () => {
   assert.match(texts[1], /Kavi says Mahesh paid you .* on Mon 21 Dec/);
   assert.match(texts[4], /You're settled with Kavi\./);
   assert.match(texts[5], /You still owe Kavi Rs\.\s?300\.50\./);
+  assert.match(texts[7], /Kavi says they didn't get your Rs\.\s?1,200(\.00)? \(Office\), so it isn't counted\. Talk to Kavi\./);
+  assert.match(texts[8], /Kavi says Mahima didn't get your .* from Mon 21 Dec/);
   assert.match(texts[6], /Kavi now owes you Rs\.\s?50\b/);
 });

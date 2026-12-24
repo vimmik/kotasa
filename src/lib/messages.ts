@@ -59,3 +59,19 @@ export function receivedSms(v: { app: string; group: string; receiver: string; a
     v.open > 0 ? `You still owe ${to} ${rs(v.open)}.` : v.open < 0 ? `${to} now owes you ${rs(-v.open)}.` : `You're settled with ${to}.`;
   return `${v.app}: Your ${rs(v.amount)} to ${to} is marked as received (${v.group}). ${left}`;
 }
+
+/** SMS to the person who said they paid, when it is marked as not received. */
+export function declinedSms(v: {
+  app: string;
+  group: string;
+  receiver: string;
+  by: string;
+  byIsReceiver: boolean;
+  amount: number;
+  /** set when it was paid before today */
+  day?: string;
+}) {
+  const by = first(v.by);
+  const who = v.byIsReceiver ? `${by} says they` : `${by} says ${first(v.receiver)}`;
+  return `${v.app}: ${who} didn't get your ${rs(v.amount)}${v.day ? ` from ${v.day}` : ""} (${v.group}), so it isn't counted. Talk to ${by}.`;
+}

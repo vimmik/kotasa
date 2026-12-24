@@ -202,8 +202,8 @@ function PaymentSmsCard({ on, logs }: { on: boolean; logs: PaymentLog[] }) {
         <h2 className="font-semibold">Payment SMS</h2>
         <p className="text-sm text-muted">
           {on ? "On. " : "Off. "}
-          When a payment is marked as paid, the person who got the money gets an SMS. When they mark it as received, the
-          person who paid gets one. No SMS fee. Turn it on or off in Settings › Bill and SMS.
+          When a payment is marked as paid, the person who got the money gets an SMS. When they mark it as received
+          or not received, the person who paid gets one. No SMS fee. Turn it on or off in Settings › Bill and SMS.
         </p>
       </div>
       {logs.length > 0 && (

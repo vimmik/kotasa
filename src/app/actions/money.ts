@@ -9,7 +9,7 @@ import { canDecide, closeClaim, confirmClaim, createClaim, getClaim } from "@/li
 import { closedThrough } from "@/lib/closing";
 import { listMembers, saveSettlement } from "@/lib/ledger";
 import { orgDb } from "@/lib/org-db";
-import { textPayer, textReceiver } from "@/lib/payment-sms";
+import { textDeclined, textPayer, textReceiver } from "@/lib/payment-sms";
 import { canDeletePayment, changePayment, findSimilarPayment, getPayment } from "@/lib/payments";
 import { fmtDay, isValidDate, todayColombo } from "@/lib/time";
 import { round2, rs, type ActionState } from "@/lib/types";
@@ -115,13 +115,13 @@ export async function decideClaim(f: FormData) {
       const people = await listMembers(ctx.org.id, { includeInactive: true });
       const map = new Map(people.map((p) => [p.id, { id: p.id, registered: p.registered, status: p.status }]));
       if (canDecide(claim, me, can(ctx, "settle.record_any"), map)) {
+        const payment = { from: claim.from_person, to: claim.to_person, amount: claim.amount, paidOn: claim.paid_on, by: me };
         if (decision === "confirm") {
           const ref = await confirmClaim(ctx.org.id, claim.id, me);
-          if (ref)
-            after(() =>
-              textPayer(ctx, { ref, from: claim.from_person, to: claim.to_person, amount: claim.amount, paidOn: claim.paid_on, by: me }),
-            );
-        } else await closeClaim(ctx.org.id, claim.id, me, "declined");
+          if (ref) after(() => textPayer(ctx, { ...payment, ref }));
+        } else if (await closeClaim(ctx.org.id, claim.id, me, "declined")) {
+          after(() => textDeclined(ctx, { ...payment, ref: claim.id }));
+        }
       }
     }
   }

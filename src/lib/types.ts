@@ -69,7 +69,7 @@ export type OrgSettings = {
   report_monthly?: boolean;
   report_weekday?: number;
   report_hour?: number;
-  /** SMS when a payment is marked as paid and when it is confirmed; missing before 20261224000100 */
+  /** SMS when a payment is marked as paid, and as received or not received; missing before 20261224000100 */
   payment_sms?: boolean;
   /** SMS paid for with credits bought from Vimmik (20261206000300); missing or false = free, as before */
   sms_prepaid?: boolean;

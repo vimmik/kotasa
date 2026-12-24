@@ -109,9 +109,9 @@ Product decisions Kavi made (don't change without asking):
   form and the action). `confirm_settlement_claim` RPC saves it once; a date closed by then is saved today with
   "paid <date>" in the note. Not received = declined; the recorder can cancel.
   lib/claims.ts, components/payment-claims.tsx, `decideClaim` in actions/money.ts.
-- **Payment SMS** (Kavi, 2026-12-24, migration 20261224000100): marked as paid -> SMS to the receiver; marked as received
-  (confirmed, or recorded by the receiver) -> SMS to the payer, with what is still open between them. Never to the person
-  who tapped, nothing on "Not received". No SMS fee; counted in `sms_monthly_cap`, credits when prepaid, at most 6 a day
+- **Payment SMS** (Kavi, 2026-12-24, migrations 20261224000100 + 000200): marked as paid -> SMS to the receiver; marked as received
+  (confirmed, or recorded by the receiver) -> SMS to the payer, with what is still open between them;
+  "Not received" -> SMS to the payer. Never to the person who tapped. No SMS fee; counted in `sms_monthly_cap`, credits when prepaid, at most 6 a day
   from one person to another. `org_settings.payment_sms` (default on, Settings › Bill and SMS), only with SMS on.
   `payment_sms_logs` gets its row before the send (unique index), so nothing goes out twice. Sent from `after()`:
   a payment never waits for an SMS. lib/payment-sms.ts, texts in lib/messages.ts, log on Admin › SMS.
@@ -235,7 +235,7 @@ src/lib/
   ledger.ts                  listMembers, getPairs(orgId) (rpc pair_balances), summarize, getLedgerFor
   logins.ts                  PIN login create/update per profile; profileOwnedByOrg (who may reset a PIN)
   sms.ts                     buildWeeklyMessages, sendWeeklySms (per group, monthly cap), Text.lk / Notify.lk senders
-  payment-sms.ts             textReceiver / textPayer: SMS about one payment (marked as paid, marked as received)
+  payment-sms.ts             textReceiver / textPayer / textDeclined: SMS about one payment (marked as paid, received, not received)
   sms-credits.ts             prepaid SMS: chargeSms (free groups always ok) before a send, giveBackCredits after a failed
                              one, creditsLeft, platformSettings, groupTopups
   ops.ts                     /ops reads (ops_group_usage / ops_totals RPCs, counts only) and writes, each logged in ops_audit
