@@ -284,8 +284,14 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
             An owner can reopen the latest close if something needs fixing.
           </Faq>
           <Faq q="I tapped Record payment twice. Is it saved twice?">
-            No. One payment form saves once, however many times it is sent. If you record the same payment again within 10
-            minutes, Kotasa asks whether it really is a second payment before saving it.
+            No. One payment form saves once, however many times it is sent. If you record the same payment again within 24
+            hours, Kotasa asks whether it really is a second payment before saving it.
+          </Faq>
+          <Faq q="I recorded a payment by mistake. Can I delete it?">
+            Yes. Open Home › Payments, tap the payment and choose Delete payment. The person who recorded it, the person who
+            got the money and admins can do this. Balances are worked out again and what it paid for is unpaid again. Tap Undo,
+            or Restore under Deleted payments, to put it back. Both people can see who deleted it and when. A payment in closed
+            books can&apos;t be deleted.
           </Faq>
           <Faq q="Where do I send the money?">
             To the person Kotasa says you owe, by cash or bank transfer. If they added their bank details (Account › How

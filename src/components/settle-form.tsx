@@ -186,16 +186,26 @@ export function SettleForm({ me, isAdmin, people, owes, owed, initial, today, pa
         <label className="label" htmlFor="note">Note (optional)</label>
         <input id="note" name="note" className="input" placeholder="Cash at the office" />
       </div>
-      <FormMessage state={state} />
-      {state?.confirm === "duplicate" && (
-        <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm">
-          <input type="checkbox" name="allow_duplicate" className="mt-0.5 size-4 accent-[var(--brand)]" />
-          <span>Yes, this is another payment, not the same one again</span>
-        </label>
-      )}
-      <SubmitButton className="btn-primary w-full" pendingText={earlier ? "Sending…" : "Recording…"}>
-        {earlier ? "Send to confirm" : "Record payment"}
-      </SubmitButton>
+      {/* Reversed, so "Record payment" is the first submit button in the form: Enter sends that one, never "Add anyway". */}
+      <div className="flex flex-col-reverse gap-4">
+        <SubmitButton className="btn-primary w-full" pendingText={earlier ? "Sending…" : "Recording…"}>
+          {earlier ? "Send to confirm" : "Record payment"}
+        </SubmitButton>
+        {state?.confirm === "duplicate" ? (
+          <div role="alert" className="space-y-2.5 rounded-xl bg-amber-soft px-3 py-2.5 text-sm text-amber-ink">
+            <p>
+              <span className="font-semibold">A similar payment was already recorded. Add anyway?</span>
+              <span className="block">{state.message}</span>
+            </p>
+            {/* Its name and value go with the form only when this button sends it. */}
+            <SubmitButton name="allow_duplicate" value="on" className="btn-ghost min-h-9 px-4 py-1.5 text-sm" pendingText="Adding…">
+              Add anyway
+            </SubmitButton>
+          </div>
+        ) : (
+          <FormMessage state={state} />
+        )}
+      </div>
     </ActionForm>
   );
 }

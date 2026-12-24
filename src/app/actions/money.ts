@@ -4,10 +4,11 @@ import { refresh } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { can, requireMemberFromForm } from "@/lib/auth";
 import { canDecide, closeClaim, confirmClaim, createClaim, getClaim, needsConfirming } from "@/lib/claims";
-import { closedError, closedThrough } from "@/lib/closing";
+import { closedThrough } from "@/lib/closing";
 import { listMembers, saveSettlement } from "@/lib/ledger";
 import { orgDb } from "@/lib/org-db";
-import { isValidDate, todayColombo } from "@/lib/time";
+import { canDeletePayment, changePayment, findSimilarPayment, getPayment } from "@/lib/payments";
+import { fmtDay, isValidDate, todayColombo } from "@/lib/time";
 import { round2, rs, type ActionState } from "@/lib/types";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -34,10 +35,18 @@ export async function recordSettlement(_: ActionState, f: FormData): Promise<Act
   const people = (found ?? []) as { id: string; full_name: string }[];
   if (people.length !== 2) return { error: "Both people must be in this group" };
   const key = str(f, "client_key");
+  const allowDuplicate = f.get("allow_duplicate") === "on";
+  /** The same payment was recorded in the last 24 hours: ask before saving another one. */
+  const similar = (createdAt?: string): ActionState => {
+    const name = (id: string) => people.find((p) => p.id === id)?.full_name.split(" ")[0] ?? "?";
+    return { confirm: "duplicate", message: `${name(from)} paid ${name(to)} ${rs(amount)}, recorded ${ago(createdAt)}.` };
+  };
 
   // Paid earlier: it waits for the person who got the money to confirm it (lib/claims.ts), so a
   // payment nobody recorded at the time can't be counted on one person's word.
   if (needsConfirming({ to, paidOn, by: me })) {
+    const same = allowDuplicate ? null : await findSimilarPayment(ctx.org.id, { from, to, amount });
+    if (same) return similar(same.createdAt);
     const claimed = await createClaim(ctx.org.id, { from, to, amount, paidOn, note, by: me, key: UUID.test(key) ? key : null });
     if (claimed.error) return { error: claimed.error };
     refresh();
@@ -56,23 +65,24 @@ export async function recordSettlement(_: ActionState, f: FormData): Promise<Act
     note: closed ? `${note ?? "Payment"} · paid ${longDay(paidOn)}` : note,
     by: me,
     key: UUID.test(key) ? key : null,
-    allowDuplicate: f.get("allow_duplicate") === "on",
+    allowDuplicate,
   });
   if (saved.error !== undefined) return { error: saved.error };
-  if (saved.status === "duplicate") {
-    const name = (id: string) => people.find((p) => p.id === id)?.full_name.split(" ")[0] ?? "?";
-    const mins = saved.createdAt ? Math.max(1, Math.round((Date.now() - Date.parse(saved.createdAt)) / 60000)) : null;
-    return {
-      confirm: "duplicate",
-      error: `${name(from)} paying ${name(to)} ${rs(amount)} was already recorded${mins ? ` ${mins} min ago` : " just now"}. If this is a second payment, tick the box and record it again.`,
-    };
-  }
+  if (saved.status === "duplicate") return similar(saved.createdAt);
+  if (saved.status === "deleted")
+    return { error: "This payment was recorded and then deleted. Refresh the page to record a new one, or restore it on Payments." };
   // "exists": this same form was already saved (a second tap), so just show the result.
   // refresh() drops cached pages (Back would show the old balance); replace takes the filled-in
   // form out of history, so Back can't land on it and send the payment again.
   refresh();
   // When I paid someone, Home offers a "Tell them" message.
   redirect(`${ctx.base}?settled=1${me === from ? `&paid=${to}&amt=${amount}` : ""}`, RedirectType.replace);
+}
+
+/** "just now", "12 min ago", "3 h ago" */
+function ago(ts?: string) {
+  const mins = ts ? Math.round((Date.now() - Date.parse(ts)) / 60000) : 0;
+  return mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
 }
 
 /** "5 Nov 2026", as the database writes it (confirm_settlement_claim). */
@@ -101,17 +111,58 @@ export async function decideClaim(f: FormData) {
   refresh();
 }
 
-export async function deleteSettlement(f: FormData) {
+/**
+ * Delete a payment recorded by mistake, or put it back (Undo / Restore). It is only marked as
+ * deleted; balances and what it paid for follow from the ledger. The database repeats these checks.
+ */
+export async function deletePayment(f: FormData): Promise<ActionState> {
+  return changePaymentFromForm(f, "delete");
+}
+
+export async function restorePayment(f: FormData): Promise<ActionState> {
+  return changePaymentFromForm(f, "restore");
+}
+
+async function changePaymentFromForm(f: FormData, change: "delete" | "restore"): Promise<ActionState> {
   const ctx = await requireMemberFromForm(f);
-  const id = str(f, "id");
-  if (!UUID.test(id)) return;
-  const db = orgDb(ctx.org.id);
-  const { data } = await db.select("settlements", "recorded_by, paid_on").eq("id", id).maybeSingle();
-  const s = data as { recorded_by: string; paid_on: string } | null;
-  if (s && !(await closedError(ctx.org.id, s.paid_on)) && (can(ctx, "settle.record_any") || s.recorded_by === ctx.member.id)) {
-    await db.delete("settlements").eq("id", id);
+  const me = ctx.member.id;
+  const gone = "That payment isn't in this group. Refresh the page.";
+  const notAllowed = `Only the person who recorded this payment, the person who got it, or an admin can ${change} it`;
+
+  const p = await getPayment(ctx.org.id, str(f, "id"));
+  if (!p) return { error: gone };
+  if (!canDeletePayment(p, me, can(ctx, "settle.record_any"))) return { error: notAllowed };
+
+  const status = await changePayment(ctx.org.id, p.id, me, change);
+  switch (status) {
+    case "deleted":
+    case "restored":
+    case "already": // a second tap, or someone else did it first
+      refresh();
+      return { ok: true, message: change === "delete" ? "Payment deleted" : "Payment restored" };
+    case "closed": {
+      const through = await closedThrough(ctx.org.id);
+      refresh();
+      return {
+        error: `This payment is in closed books${through ? ` (closed up to ${fmtDay(through)})` : ""}, so it can't be ${change}d. Balances people were already told would change. Ask an owner to reopen the books first.`,
+      };
+    }
+    case "paid_again": {
+      const { data } = await orgDb(ctx.org.id).select("members", "id, full_name").in("id", [p.from, p.to]);
+      const name = (id: string) =>
+        ((data ?? []) as { id: string; full_name: string }[]).find((x) => x.id === id)?.full_name.split(" ")[0] ?? "Someone";
+      refresh();
+      return {
+        error: `${name(p.from)} paid ${name(p.to)} again after this was deleted, so what it paid for is already paid. Delete the newer payment first if this is the right one.`,
+      };
+    }
+    case "not_found":
+      return { error: gone };
+    case "forbidden":
+      return { error: notAllowed };
+    default:
+      return { error: `Couldn't ${change} the payment. Try again in a moment.` };
   }
-  refresh();
 }
 
 // ---------------- Budgets ----------------

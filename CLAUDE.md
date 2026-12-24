@@ -94,7 +94,13 @@ Product decisions Kavi made (don't change without asking):
   **also right before a `redirect()`**: without it the redirect can show the cached old page (Settle looked like it
   did nothing, people tapped again and paid twice).
 - Payments go through `saveSettlement` (lib/ledger.ts) -> `record_settlement` RPC (20261023): a per-form
-  `client_key` makes a double submit save once, and the same payment within 10 minutes needs a confirm tick.
+  `client_key` makes a double submit save once, and the same payment within 24 hours asks "Add anyway?" (20261224).
+- **Deleting a payment** (Kavi, 2026-12-24, migration 20261224): soft delete (`settlements.deleted_at/deleted_by`), never a
+  hard delete. The `ledger` view leaves deleted ones out, so **read payments from `ledger`** (source = settlement, payer =
+  creditor), not from `settlements`, or a deleted one counts again. What a payment paid for isn't stored (walkEntries), so
+  nothing else to release. `delete_settlement` / `restore_settlement` RPCs check who (recorder, receiver,
+  `settle.record_any`), closed books, and log to `settlement_events`; restore is refused once the same payer paid the same
+  receiver again. UI: Payments (delete, Undo toast, "Others" tab, Deleted payments), components/payment-delete.tsx.
 - **Paid earlier** (Kavi, 2026-11-12, migration 20261113): a payment dated before today, recorded by anyone but the
   receiver, goes to `settlement_claims` (pending, NOT in the ledger) and waits for the receiver to confirm on Home
   (a guest receiver: anyone with `settle.record_any`, never the recorder). `confirm_settlement_claim` RPC saves it once;
@@ -172,7 +178,7 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              shared with the public b/[token]/with/[id]
   export/route.ts            CSV downloads: ?type=history (my lines, all time), ?type=expenses&month=YYYY-MM
                              (lib/export.ts; lib/csv.ts toCsv guards against spreadsheet formulas)
-  payments/                  Payments (Home): every payment I made or got, all time (?show=paid|got, ?with=ID), totals,
+  payments/                  Payments (Home): every payment I made or got, all time (?show=paid|got|others, ?with=ID), totals,
                              "waiting to be confirmed" claims, and per payment what it paid off: FIFO per person
                              (walkEntries' `paidOff`), also costs it covered in advance, the unused part explained (lib/payments.ts)
   activity/                  your activity: every line that involves you, all time, + CSV (Home › Recent activity › See all)
@@ -366,10 +372,11 @@ billing day. The SMS fee is skipped for a week whose last day is closed.
 npm run dev
 npx next typegen && npx tsc --noEmit   # type-check
 npx eslint src
+npm test                                # SQL tests: real migrations in in-memory Postgres (PGlite), tests/
 npm run build
 node scripts/make-icons.mjs             # after changing the logo
 ```
-Run typecheck + lint + build before saying something is done.
+Run typecheck + lint + test + build before saying something is done.
 
 ## Environment (.env.local, never commit)
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key), `SUPABASE_SERVICE_ROLE_KEY`

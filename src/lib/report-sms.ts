@@ -70,8 +70,15 @@ export async function buildReportMessages(g: SmsGroup, kind: ReportKind, date: s
     readAll<{ person_id: string; unit_price: number; qty: number }>((a, b) =>
       db.select("orders", "id, person_id, unit_price, qty").gte("order_date", p.from).lte("order_date", p.to).order("id").range(a, b),
     ),
-    readAll<{ from_person: string; to_person: string }>((a, b) =>
-      db.select("settlements", "id, from_person, to_person").gte("paid_on", p.from).lte("paid_on", p.to).order("id").range(a, b),
+    // Payments from the ledger, so deleted ones are left out (receiver = debtor, payer = creditor).
+    readAll<{ debtor: string; creditor: string }>((a, b) =>
+      db
+        .select("ledger", "ref_id, debtor, creditor")
+        .eq("source", "settlement")
+        .gte("entry_date", p.from)
+        .lte("entry_date", p.to)
+        .order("ref_id")
+        .range(a, b),
     ),
     db.select("report_sms_logs", "person_id").eq("kind", kind).eq("period_start", p.start).eq("status", "sent"),
   ]);
@@ -90,7 +97,7 @@ export async function buildReportMessages(g: SmsGroup, kind: ReportKind, date: s
     active.add(o.person_id);
     add(o.person_id, Number(o.unit_price) * o.qty);
   }
-  for (const t of payments) active.add(t.from_person).add(t.to_person);
+  for (const t of payments) active.add(t.creditor).add(t.debtor);
   const sentTo = new Set(((sent.data ?? []) as { person_id: string }[]).map((x) => x.person_id));
 
   return people

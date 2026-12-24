@@ -49,12 +49,13 @@ export type SettlementInput = {
 /**
  * Save a payment (record_settlement, 20261023): one at a time per pair of people.
  * "exists" = this form was already saved; "duplicate" = the same payment was saved in the last
- * 10 minutes and nothing new was saved. Errors (e.g. a closed date) come back as `error`.
+ * 24 hours and nothing new was saved; "deleted" = this form was saved and that payment was deleted
+ * since (20261224), so nothing new was saved. Errors (e.g. a closed date) come back as `error`.
  */
 export async function saveSettlement(
   orgId: string,
   s: SettlementInput,
-): Promise<{ status: "saved" | "exists" | "duplicate"; createdAt?: string; error?: undefined } | { error: string }> {
+): Promise<{ status: "saved" | "exists" | "duplicate" | "deleted"; createdAt?: string; error?: undefined } | { error: string }> {
   const db = createAdminClient();
   const { data, error } = await db.rpc("record_settlement", {
     p_org: orgId,
@@ -80,7 +81,7 @@ export async function saveSettlement(
     return e ? { error: e.message } : { status: "saved" };
   }
   if (error) return { error: error.message };
-  const row = (data as { status: "saved" | "exists" | "duplicate"; created_at: string }[])[0];
+  const row = (data as { status: "saved" | "exists" | "duplicate" | "deleted"; created_at: string }[])[0];
   return { status: row.status, createdAt: row.created_at };
 }
 

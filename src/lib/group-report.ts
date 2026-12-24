@@ -71,13 +71,15 @@ export async function getGroupReport(
         )
       : Promise.resolve([]),
     opts.balances
-      ? readAll<{ id: string; paid_on: string; from_person: string; to_person: string; amount: number }>((a, b) =>
+      ? // From the ledger, so deleted payments are left out (receiver = debtor, payer = creditor).
+        readAll<{ ref_id: string; entry_date: string; debtor: string; creditor: string; amount: number }>((a, b) =>
           db
-            .select("settlements", "id, paid_on, from_person, to_person, amount")
-            .gte("paid_on", period.from)
-            .lte("paid_on", period.to)
-            .order("paid_on", { ascending: false })
-            .order("id")
+            .select("ledger", "ref_id, entry_date, debtor, creditor, amount")
+            .eq("source", "settlement")
+            .gte("entry_date", period.from)
+            .lte("entry_date", period.to)
+            .order("entry_date", { ascending: false })
+            .order("ref_id")
             .range(a, b),
         )
       : Promise.resolve(null),
@@ -105,7 +107,7 @@ export async function getGroupReport(
     ]).map(([personId, amount]) => ({ personId, amount })),
     ...(payments && pairs
       ? {
-          payments: payments.map((p) => ({ id: p.id, date: p.paid_on, from: p.from_person, to: p.to_person, amount: Number(p.amount) })),
+          payments: payments.map((p) => ({ id: p.ref_id, date: p.entry_date, from: p.creditor, to: p.debtor, amount: Number(p.amount) })),
           pairs,
           balancesAt: past ? period.to : null,
         }

@@ -22,6 +22,7 @@ type OrgTable =
   | "meal_joins"
   | "settlements"
   | "settlement_claims"
+  | "settlement_events"
   | "sms_logs"
   | "report_sms_logs"
   | "receipt_scans"

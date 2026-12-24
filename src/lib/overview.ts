@@ -84,7 +84,12 @@ export async function getOverview(ctx: OrgContext): Promise<Overview> {
     monthsSpend(org.id, monthList(month, SPAN), settings.meals_enabled, today),
     getClaims(org.id),
     closedThrough(org.id),
-    db.select("settlements", "from_person, amount, paid_on").order("paid_on", { ascending: false }).limit(1000),
+    // Payments from the ledger, so deleted ones are left out (the payer is the creditor).
+    db
+      .select("ledger", "creditor, amount, entry_date")
+      .eq("source", "settlement")
+      .order("entry_date", { ascending: false })
+      .limit(1000),
     db.select("members", "id", { count: "exact", head: true }).eq("status", "pending"),
     db.select("expenses", "id", { count: "exact", head: true }).gte("expense_date", week).lte("expense_date", today),
     db.select("sms_logs", "status, fee, week_start, created_at").gte("created_at", `${month}-01T00:00:00+05:30`).limit(1000),
@@ -94,9 +99,9 @@ export async function getOverview(ctx: OrgContext): Promise<Overview> {
   const now = nets(pairs);
   const lastPaid = new Map<string, string>();
   const paid = { count: 0, total: 0 };
-  for (const s of (payments.data ?? []) as { from_person: string; amount: number; paid_on: string }[]) {
-    if (!lastPaid.has(s.from_person)) lastPaid.set(s.from_person, s.paid_on); // newest first
-    if (s.paid_on.slice(0, 7) === month) {
+  for (const s of (payments.data ?? []) as { creditor: string; amount: number; entry_date: string }[]) {
+    if (!lastPaid.has(s.creditor)) lastPaid.set(s.creditor, s.entry_date); // newest first
+    if (s.entry_date.slice(0, 7) === month) {
       paid.count += 1;
       paid.total += Number(s.amount);
     }

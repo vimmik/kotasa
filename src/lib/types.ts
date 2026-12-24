@@ -192,6 +192,9 @@ export type Settlement = {
   note: string | null;
   recorded_by: string | null;
   created_at: string;
+  /** set = deleted (20261224): the row stays, but the ledger leaves it out; missing before the migration */
+  deleted_at?: string | null;
+  deleted_by?: string | null;
 };
 
 export type LedgerRow = {
