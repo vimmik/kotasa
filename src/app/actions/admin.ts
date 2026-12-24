@@ -424,6 +424,8 @@ export async function saveBilling(_: ActionState, f: FormData): Promise<ActionSt
           report_hour: reportHour,
         }
       : {}),
+    // Only once the 20261224000100 column exists (the field is shown only then).
+    ...(ctx.settings.payment_sms !== undefined ? { payment_sms: f.get("payment_sms") === "on" } : {}),
     // Only once the 20261024 column exists (the field is shown only then).
     ...(ctx.settings.pay_note !== undefined ? { pay_note: payNote } : {}),
     // Only once the 20261112 columns exist (the fields are shown only then).

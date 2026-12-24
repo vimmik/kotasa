@@ -2,10 +2,11 @@ import { WhatsappLogo } from "@phosphor-icons/react/ssr";
 import { requirePermission } from "@/lib/auth";
 import { buildWeeklyMessages, smsFrequency, smsParts, smsScheduleText } from "@/lib/sms";
 import { orgDb } from "@/lib/org-db";
+import { paymentSmsOn } from "@/lib/payment-sms";
 import { displayPhone } from "@/lib/phone";
 import { buildReportMessages, hasReportSettings } from "@/lib/report-sms";
 import { creditsLeft, groupTopups, isPrepaid, platformSettings, type Topup } from "@/lib/sms-credits";
-import { fmtDay, isValidDate, todayColombo, WEEKDAYS, weekStart } from "@/lib/time";
+import { fmtDay, fmtMoment, isValidDate, todayColombo, WEEKDAYS, weekStart } from "@/lib/time";
 import { rs } from "@/lib/types";
 import { ReportSmsForm, SMS_FORM_ID, SmsSendForm, SmsTestForm } from "@/components/sms-form";
 import { BuyCreditsForm, CancelTopupButton } from "@/components/sms-credits";
@@ -19,11 +20,14 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
   const w = typeof sp.week === "string" && isValidDate(sp.week) ? weekStart(sp.week) : weekStart(todayColombo());
   const today = todayColombo();
   const prepaid = isPrepaid(settings);
-  const [previews, { data: logRows }, weeklyReports, monthlyReports, credits] = await Promise.all([
+  const [previews, { data: logRows }, weeklyReports, monthlyReports, paymentRows, credits] = await Promise.all([
     buildWeeklyMessages(w, ctx),
     orgDb(ctx.org.id).select("sms_logs").eq("week_start", w).order("created_at", { ascending: false }),
     hasReportSettings(settings) ? buildReportMessages(ctx, "weekly", today) : Promise.resolve([]),
     hasReportSettings(settings) ? buildReportMessages(ctx, "monthly", today) : Promise.resolve([]),
+    settings.payment_sms !== undefined
+      ? orgDb(ctx.org.id).select("payment_sms_logs", "id, message, status, provider_response, created_at, member:members!payment_sms_logs_org_id_person_id_fkey(full_name)").order("created_at", { ascending: false }).limit(8)
+      : Promise.resolve({ data: [] }),
     prepaid
       ? Promise.all([creditsLeft(ctx.org.id), groupTopups(ctx.org.id), platformSettings()])
       : Promise.resolve(null),
@@ -40,6 +44,7 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
     trigger: string;
     provider_response: string | null;
   }[];
+  const paymentLogs = (paymentRows.data ?? []) as unknown as PaymentLog[];
   const rows = previews.filter((p) => p.totalOwe > 0 || p.alreadySent).sort((a, b) => b.totalOwe - a.totalOwe);
   const names = new Map(previews.map((p) => [p.personId, p.name]));
   const totalDue = rows.reduce((s, r) => s + r.totalOwe, 0);
@@ -141,6 +146,8 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
         </section>
       )}
 
+      {settings.payment_sms !== undefined && <PaymentSmsCard on={paymentSmsOn(settings)} logs={paymentLogs} />}
+
       <SmsTestForm phone={displayPhone(ctx.member.phone) || null} />
 
       <section className="card">
@@ -168,6 +175,56 @@ export default async function SmsPage(props: PageProps<"/g/[slug]/admin/sms">) {
         )}
       </section>
     </div>
+  );
+}
+
+type PaymentLog = {
+  id: string;
+  message: string;
+  status: "sending" | "sent" | "failed" | "skipped";
+  provider_response: string | null;
+  created_at: string;
+  member: { full_name: string } | null;
+};
+
+const PAYMENT_SMS_STATUS: Record<PaymentLog["status"], { label: string; cls: string }> = {
+  sending: { label: "sending", cls: "bg-surface-2 text-muted" },
+  sent: { label: "sent", cls: "bg-brand-soft text-brand-strong" },
+  failed: { label: "failed", cls: "bg-danger-soft text-danger" },
+  skipped: { label: "not sent", cls: "bg-amber-soft text-amber-ink" },
+};
+
+/** SMS about single payments (lib/payment-sms.ts): on or off, and the latest ones. */
+function PaymentSmsCard({ on, logs }: { on: boolean; logs: PaymentLog[] }) {
+  return (
+    <section className="card space-y-2">
+      <div>
+        <h2 className="font-semibold">Payment SMS</h2>
+        <p className="text-sm text-muted">
+          {on ? "On. " : "Off. "}
+          When a payment is marked as paid, the person who got the money gets an SMS. When they mark it as received
+          or not received, the person who paid gets one. No SMS fee. Turn it on or off in Settings › Bill and SMS.
+        </p>
+      </div>
+      {logs.length > 0 && (
+        <ul className="divide-y divide-line border-t border-line">
+          {logs.map((l) => (
+            <li key={l.id} className="space-y-1 py-2 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  <b>{l.member?.full_name ?? "?"}</b> · {fmtMoment(l.created_at)}
+                </span>
+                <span className={`pill ${PAYMENT_SMS_STATUS[l.status].cls}`}>{PAYMENT_SMS_STATUS[l.status].label}</span>
+              </div>
+              <p className="text-xs break-words text-muted">{l.message}</p>
+              {(l.status === "failed" || l.status === "skipped") && l.provider_response && (
+                <p className="text-xs break-all text-danger">{l.provider_response}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

@@ -45,10 +45,10 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
   // Just recorded "I paid X": offer to tell them (the ids come from the URL, so check them).
   const toldId = typeof sp.paid === "string" && names.has(sp.paid) && sp.paid !== me.id ? sp.paid : null;
   const toldAmount = typeof sp.amt === "string" && Number(sp.amt) > 0 ? Number(sp.amt) : 0;
-  // Just recorded a payment made earlier: it waits for the receiver (or an admin, for a guest).
+  // Just recorded a payment: it waits for the receiver (or an admin, for a guest).
   const claimedTo = typeof sp.claimed === "string" && names.has(sp.claimed) ? sp.claimed : null;
   const slotLabel = new Map(slots.map((s) => [s.key, s.label]));
-  // Payments made earlier, waiting for the person who got the money (lib/claims.ts).
+  // Payments waiting for the person who got the money to confirm them (lib/claims.ts).
   const byId = new Map(people.map((p) => [p.id, { id: p.id, registered: p.registered, status: p.status }]));
   const canAny = can(ctx, "settle.record_any");
   const toDecide = claims.filter((c) => canDecide(c, me.id, canAny, byId));
@@ -93,7 +93,7 @@ export default async function Home(props: PageProps<"/g/[slug]">) {
       {claimedTo && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-amber-soft px-3 py-2 text-sm font-semibold text-amber-ink">
           <p className="flex flex-1 items-center gap-2">
-            <Clock size={16} weight="fill" aria-hidden="true" />
+            <Clock size={16} weight="fill" className="shrink-0" aria-hidden="true" />
             {hasApp.has(claimedTo)
               ? `Sent to ${names.get(claimedTo)!.split(" ")[0]} to confirm. It counts once they do.`
               : `${names.get(claimedTo)!.split(" ")[0]} doesn't have the app, so an admin confirms it. It counts once they do.`}

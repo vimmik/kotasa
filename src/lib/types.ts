@@ -69,6 +69,8 @@ export type OrgSettings = {
   report_monthly?: boolean;
   report_weekday?: number;
   report_hour?: number;
+  /** SMS when a payment is marked as paid, and as received or not received; missing before 20261224000100 */
+  payment_sms?: boolean;
   /** SMS paid for with credits bought from Vimmik (20261206000300); missing or false = free, as before */
   sms_prepaid?: boolean;
 };
@@ -192,6 +194,9 @@ export type Settlement = {
   note: string | null;
   recorded_by: string | null;
   created_at: string;
+  /** set = deleted (20261224): the row stays, but the ledger leaves it out; missing before the migration */
+  deleted_at?: string | null;
+  deleted_by?: string | null;
 };
 
 export type LedgerRow = {

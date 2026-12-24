@@ -94,12 +94,27 @@ Product decisions Kavi made (don't change without asking):
   **also right before a `redirect()`**: without it the redirect can show the cached old page (Settle looked like it
   did nothing, people tapped again and paid twice).
 - Payments go through `saveSettlement` (lib/ledger.ts) -> `record_settlement` RPC (20261023): a per-form
-  `client_key` makes a double submit save once, and the same payment within 10 minutes needs a confirm tick.
-- **Paid earlier** (Kavi, 2026-11-12, migration 20261113): a payment dated before today, recorded by anyone but the
-  receiver, goes to `settlement_claims` (pending, NOT in the ledger) and waits for the receiver to confirm on Home
-  (a guest receiver: anyone with `settle.record_any`, never the recorder). `confirm_settlement_claim` RPC saves it once;
-  a date closed by then is saved today with "paid <date>" in the note. Not received = declined; the recorder can cancel.
+  `client_key` makes a double submit save once, and the same payment within 24 hours asks "Add anyway?" (20261224).
+- **Deleting a payment** (Kavi, 2026-12-24, migration 20261224): soft delete (`settlements.deleted_at/deleted_by`), never a
+  hard delete. The `ledger` view leaves deleted ones out, so **read payments from `ledger`** (source = settlement, payer =
+  creditor), not from `settlements`, or a deleted one counts again. What a payment paid for isn't stored (walkEntries), so
+  nothing else to release. `delete_settlement` / `restore_settlement` RPCs check who (recorder, receiver,
+  `settle.record_any`), closed books, and log to `settlement_events`; restore is refused once the same payer paid the same
+  receiver again. UI: Payments (delete, Undo toast, "Others" tab, Deleted payments), components/payment-delete.tsx.
+- **The receiver confirms every payment** (Kavi, 2026-12-24; for past dates since 2026-11-12, migration 20261113): a payment
+  recorded by anyone but the receiver goes to `settlement_claims` (pending, NOT in the ledger) and waits for the receiver
+  to confirm on Home. "They paid" (recorded by the receiver) counts at once. A guest receiver: anyone with
+  `settle.record_any` confirms, never the recorder; but when such a person records it dated today, it counts at once (a
+  group with one admin could never pay a guest otherwise). The rule is `needsConfirming` (lib/claim-rule.ts, shared by the
+  form and the action). `confirm_settlement_claim` RPC saves it once; a date closed by then is saved today with
+  "paid <date>" in the note. Not received = declined; the recorder can cancel.
   lib/claims.ts, components/payment-claims.tsx, `decideClaim` in actions/money.ts.
+- **Payment SMS** (Kavi, 2026-12-24, migrations 20261224000100 + 000200): marked as paid -> SMS to the receiver; marked as received
+  (confirmed, or recorded by the receiver) -> SMS to the payer, with what is still open between them;
+  "Not received" -> SMS to the payer. Never to the person who tapped. No SMS fee; counted in `sms_monthly_cap`, credits when prepaid, at most 6 a day
+  from one person to another. `org_settings.payment_sms` (default on, Settings › Bill and SMS), only with SMS on.
+  `payment_sms_logs` gets its row before the send (unique index), so nothing goes out twice. Sent from `after()`:
+  a payment never waits for an SMS. lib/payment-sms.ts, texts in lib/messages.ts, log on Admin › SMS.
 - Dev mode validates instant navigation. A layout's `<Suspense>` doesn't cover client navigations
   between its child pages, so every segment with a layout has its own `loading.tsx`
   (`g/[slug]/` and `g/[slug]/admin/`). Add one when you add a new layout.
@@ -172,7 +187,7 @@ src/app/g/[slug]/            one group (layout: requireMember(slug), group switc
                              shared with the public b/[token]/with/[id]
   export/route.ts            CSV downloads: ?type=history (my lines, all time), ?type=expenses&month=YYYY-MM
                              (lib/export.ts; lib/csv.ts toCsv guards against spreadsheet formulas)
-  payments/                  Payments (Home): every payment I made or got, all time (?show=paid|got, ?with=ID), totals,
+  payments/                  Payments (Home): every payment I made or got, all time (?show=paid|got|others, ?with=ID), totals,
                              "waiting to be confirmed" claims, and per payment what it paid off: FIFO per person
                              (walkEntries' `paidOff`), also costs it covered in advance, the unused part explained (lib/payments.ts)
   activity/                  your activity: every line that involves you, all time, + CSV (Home › Recent activity › See all)
@@ -220,6 +235,7 @@ src/lib/
   ledger.ts                  listMembers, getPairs(orgId) (rpc pair_balances), summarize, getLedgerFor
   logins.ts                  PIN login create/update per profile; profileOwnedByOrg (who may reset a PIN)
   sms.ts                     buildWeeklyMessages, sendWeeklySms (per group, monthly cap), Text.lk / Notify.lk senders
+  payment-sms.ts             textReceiver / textPayer / textDeclined: SMS about one payment (marked as paid, received, not received)
   sms-credits.ts             prepaid SMS: chargeSms (free groups always ok) before a send, giveBackCredits after a failed
                              one, creditsLeft, platformSettings, groupTopups
   ops.ts                     /ops reads (ops_group_usage / ops_totals RPCs, counts only) and writes, each logged in ops_audit
@@ -366,10 +382,11 @@ billing day. The SMS fee is skipped for a week whose last day is closed.
 npm run dev
 npx next typegen && npx tsc --noEmit   # type-check
 npx eslint src
+npm test                                # SQL tests: real migrations in in-memory Postgres (PGlite), tests/
 npm run build
 node scripts/make-icons.mjs             # after changing the logo
 ```
-Run typecheck + lint + build before saying something is done.
+Run typecheck + lint + test + build before saying something is done.
 
 ## Environment (.env.local, never commit)
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key), `SUPABASE_SERVICE_ROLE_KEY`

@@ -7,6 +7,7 @@ import { adminTips, analyse, monthList, type Analysis, type Tip } from "@/lib/in
 import { getPairs, listMembers, type Pair } from "@/lib/ledger";
 import { orgDb } from "@/lib/org-db";
 import { daysBetween } from "@/lib/periods";
+import { sentThisMonth } from "@/lib/sms";
 import { createAdminClient } from "@/lib/supabase/server";
 import { addDays, todayColombo, weekStart } from "@/lib/time";
 import { round2, rs } from "@/lib/types";
@@ -77,26 +78,32 @@ export async function getOverview(ctx: OrgContext): Promise<Overview> {
   const monthAgo = addDays(today, -30);
   const week = weekStart(today);
 
-  const [people, pairs, then, spend, claims, through, payments, pending, weekCount, smsLogs, first] = await Promise.all([
+  const [people, pairs, then, spend, claims, through, payments, pending, weekCount, smsLogs, first, smsSent] = await Promise.all([
     listMembers(org.id, { includeInactive: true }),
     getPairs(org.id),
     netsAt(org.id, monthAgo),
     monthsSpend(org.id, monthList(month, SPAN), settings.meals_enabled, today),
     getClaims(org.id),
     closedThrough(org.id),
-    db.select("settlements", "from_person, amount, paid_on").order("paid_on", { ascending: false }).limit(1000),
+    // Payments from the ledger, so deleted ones are left out (the payer is the creditor).
+    db
+      .select("ledger", "creditor, amount, entry_date")
+      .eq("source", "settlement")
+      .order("entry_date", { ascending: false })
+      .limit(1000),
     db.select("members", "id", { count: "exact", head: true }).eq("status", "pending"),
     db.select("expenses", "id", { count: "exact", head: true }).gte("expense_date", week).lte("expense_date", today),
     db.select("sms_logs", "status, fee, week_start, created_at").gte("created_at", `${month}-01T00:00:00+05:30`).limit(1000),
     db.select("expenses", "expense_date").order("expense_date").limit(1),
+    sentThisMonth(org.id),
   ]);
 
   const now = nets(pairs);
   const lastPaid = new Map<string, string>();
   const paid = { count: 0, total: 0 };
-  for (const s of (payments.data ?? []) as { from_person: string; amount: number; paid_on: string }[]) {
-    if (!lastPaid.has(s.from_person)) lastPaid.set(s.from_person, s.paid_on); // newest first
-    if (s.paid_on.slice(0, 7) === month) {
+  for (const s of (payments.data ?? []) as { creditor: string; amount: number; entry_date: string }[]) {
+    if (!lastPaid.has(s.creditor)) lastPaid.set(s.creditor, s.entry_date); // newest first
+    if (s.entry_date.slice(0, 7) === month) {
       paid.count += 1;
       paid.total += Number(s.amount);
     }
@@ -149,7 +156,7 @@ export async function getOverview(ctx: OrgContext): Promise<Overview> {
     paymentsThisMonth: { count: paid.count, total: round2(paid.total) },
     sms: {
       enabled: settings.sms_enabled,
-      sentThisMonth: logs.filter((l) => l.status === "sent").length,
+      sentThisMonth: smsSent,
       cap: Number(settings.sms_monthly_cap) || 0,
       feesThisMonth: round2(logs.reduce((s, l) => (l.status === "sent" ? s + Number(l.fee) : s), 0)),
     },

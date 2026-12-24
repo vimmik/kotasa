@@ -78,6 +78,19 @@ export function isPastCutoff(date: string, cutoff: string): boolean {
   return now.hour * 60 + now.minute >= h * 60 + m;
 }
 
+/** A moment (timestamptz) as "Thu, 24 Dec, 14:05" in Colombo. */
+export function fmtMoment(ts: string) {
+  return new Date(ts).toLocaleString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: TZ,
+  });
+}
+
 /** Number of days in the month of d (28-31). */
 export function daysInMonth(d: string): number {
   const [y, m] = d.split("-").map(Number);

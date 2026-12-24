@@ -28,16 +28,22 @@ export default async function BooksPage(props: PageProps<"/g/[slug]/admin/books"
 
   const db = orgDb(ctx.org.id);
   // How many entries this close would lock (those after the last close, up to the date).
-  const countIn = (table: "expenses" | "settlements" | "orders", col: string) => {
+  const countIn = (table: "expenses" | "orders", col: string) => {
     let q = db.select(table, "id", { count: "exact", head: true }).lte(col, through);
     if (latest) q = q.gt(col, latest.closed_through);
+    return q;
+  };
+  // Payments from the ledger, which leaves deleted ones out.
+  const countPayments = () => {
+    let q = db.select("ledger", "ref_id", { count: "exact", head: true }).eq("source", "settlement").lte("entry_date", through);
+    if (latest) q = q.gt("entry_date", latest.closed_through);
     return q;
   };
   const [frozen, preview, { count: nExpenses }, { count: nPayments }, { count: nOrders }] = await Promise.all([
     latest ? getClosingBalances(ctx.org.id, latest.id) : Promise.resolve([] as Balance[]),
     canClose ? getPairs(ctx.org.id, { until: through }) : Promise.resolve([] as Balance[]),
     countIn("expenses", "expense_date"),
-    countIn("settlements", "paid_on"),
+    countPayments(),
     ctx.settings.meals_enabled ? countIn("orders", "order_date") : Promise.resolve({ count: 0 }),
   ]);
   const entries = [

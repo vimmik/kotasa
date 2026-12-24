@@ -538,7 +538,7 @@ export type AdminTipInput = {
   can: { people: boolean; sms: boolean; books: boolean; settings: boolean };
   /** people waiting to be let in */
   pendingJoins: number;
-  /** payments made earlier that only an admin can confirm (the receiver has no app) */
+  /** payments that only an admin can confirm (the receiver has no app) */
   claimsForAdmin: number;
   /** people who owed a month ago, still owe, and paid nothing since */
   stale: { name: string; amount: number }[];

@@ -26,7 +26,7 @@ function Decide({ id, decision, children, className, pendingText }: {
 }
 
 /**
- * "Paid earlier" payments on Home (lib/claims.ts): ones I confirm, ones I'm waiting on, and ones
+ * Payments waiting to be confirmed, on Home (lib/claims.ts): ones I confirm, ones I'm waiting on, and ones
  * that were turned down in the last two weeks.
  */
 export function PaymentClaims({
