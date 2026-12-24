@@ -4,9 +4,9 @@ import { orgDb } from "@/lib/org-db";
 import { todayColombo } from "@/lib/time";
 
 /**
- * "Paid earlier" (20261113): a payment recorded with a date before today waits for the person who
- * got the money to confirm it, and only then becomes a real payment (confirm_settlement_claim).
- * Until then it is not in the ledger, so nobody's balance moves on someone's word alone.
+ * A payment recorded by anyone but the person who got the money waits for them to confirm it, and
+ * only then becomes a real payment (confirm_settlement_claim, 20261113). Until then it is not in the
+ * ledger, so nobody's balance moves on someone's word alone. Which ones wait: lib/claim-rule.ts.
  */
 export type Claim = {
   id: string;
@@ -39,14 +39,6 @@ export function canDecide(c: Claim, me: string, canRecordAny: boolean, people: M
   return who ? who === me : canRecordAny;
 }
 
-/**
- * A payment needs confirming when it is dated before today and the receiver didn't record it
- * themselves (a receiver saying "I got it" only lowers the payer's balance).
- */
-export function needsConfirming(p: { to: string; paidOn: string; by: string }) {
-  return p.paidOn < todayColombo() && p.by !== p.to;
-}
-
 /** Waiting payments, plus ones decided in the last 14 days (so the payer sees "not received"). */
 export async function getClaims(orgId: string): Promise<Claim[]> {
   const since = new Date(Date.now() - 14 * 86400_000).toISOString();
@@ -65,11 +57,11 @@ export async function getClaim(orgId: string, id: string): Promise<Claim | null>
   return data ? { ...(data as Claim), amount: Number((data as Claim).amount) } : null;
 }
 
-/** Save a waiting payment. The same form sent twice saves once (client_key). */
+/** Save a waiting payment. The same form sent twice saves once (client_key); `id` only when it is new. */
 export async function createClaim(
   orgId: string,
   c: { from: string; to: string; amount: number; paidOn: string; note: string | null; by: string; key: string | null },
-): Promise<{ error?: string }> {
+): Promise<{ id?: string; error?: string }> {
   const db = orgDb(orgId);
   const { data: same } = await db
     .select("settlement_claims", "id, client_key")
@@ -80,7 +72,7 @@ export async function createClaim(
     .limit(1);
   const found = (same ?? []) as { id: string; client_key: string | null }[];
   if (found.length) return found[0].client_key && found[0].client_key === c.key ? {} : { error: "This payment is already waiting to be confirmed. Record another one of the same amount after that one is confirmed." };
-  const { error } = await db.insert("settlement_claims", {
+  const { data, error } = await db.insert("settlement_claims", {
     from_person: c.from,
     to_person: c.to,
     amount: c.amount,
@@ -88,19 +80,21 @@ export async function createClaim(
     note: c.note,
     recorded_by: c.by,
     client_key: c.key,
-  });
+  }).select("id").single();
   if (error?.code === "23505") return {}; // this form was already saved
-  return error ? { error: "Couldn't save the payment. Try again." } : {};
+  return error ? { error: "Couldn't save the payment. Try again." } : { id: (data as { id: string }).id };
 }
 
-/** Confirm: becomes a real payment, once. */
-export async function confirmClaim(orgId: string, id: string, by: string) {
-  return createAdminClient().rpc("confirm_settlement_claim", {
+/** Confirm: becomes a real payment, once. Returns that payment's id, or null when it wasn't confirmed. */
+export async function confirmClaim(orgId: string, id: string, by: string): Promise<string | null> {
+  const { data, error } = await createAdminClient().rpc("confirm_settlement_claim", {
     p_org: orgId,
     p_claim: id,
     p_by: by,
     p_today: todayColombo(),
   });
+  const row = error ? null : (data as { settlement_id: string | null; status: string }[])[0];
+  return row?.status === "confirmed" ? row.settlement_id : null;
 }
 
 /** Not received (by the confirmer) or cancelled (by whoever recorded it). Only while waiting. */

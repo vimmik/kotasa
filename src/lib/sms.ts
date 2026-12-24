@@ -238,15 +238,17 @@ export type SmsRunSummary = {
   noCredits: number;
 };
 
-/** SMS actually sent by this group so far this calendar month (Colombo time), report SMS included. */
+/** SMS actually sent by this group so far this calendar month (Colombo time), report and payment SMS included. */
 export async function sentThisMonth(orgId: string) {
   const monthStart = `${todayColombo().slice(0, 7)}-01T00:00:00+05:30`;
-  const [{ count }, reports] = await Promise.all([
+  const [{ count }, reports, payments] = await Promise.all([
     orgDb(orgId).select("sms_logs", "id", { count: "exact", head: true }).eq("status", "sent").gte("created_at", monthStart),
     // report_sms_logs comes with the 20261202 migration; before it there are none.
     orgDb(orgId).select("report_sms_logs", "id", { count: "exact", head: true }).eq("status", "sent").gte("created_at", monthStart),
+    // payment_sms_logs comes with 20261224000100.
+    orgDb(orgId).select("payment_sms_logs", "id", { count: "exact", head: true }).eq("status", "sent").gte("created_at", monthStart),
   ]);
-  return (count ?? 0) + (reports.error ? 0 : (reports.count ?? 0));
+  return (count ?? 0) + (reports.error ? 0 : (reports.count ?? 0)) + (payments.error ? 0 : (payments.count ?? 0));
 }
 
 /**

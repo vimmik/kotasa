@@ -59,8 +59,8 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
       steps: [
         "Pay them the usual way (cash, bank). Then on Home, tap I paid next to their name (or I paid on the expense itself).",
         "The amount is filled in. Change it if you paid part of it.",
-        "Save. Your balance with them goes down by that amount.",
-        "Someone paid you? Tap They paid next to their name.",
+        "Send it. The person who got the money sees it on their Home (and gets an SMS if your group uses SMS) and taps Yes, I got it. Your balance goes down then, not before.",
+        "Someone paid you? Tap They paid next to their name. That counts at once.",
         "Paying by bank? Tap Copy no. next to their bank details and paste it in your banking app. After you record it, Tell them sends a ready message.",
         "Someone slow to pay? Tap the bell next to their name for a friendly reminder you can send on WhatsApp, with your bank details in it.",
         "Want to look back? Home › Payments lists everything you paid and got, and tap a payment to see which expenses it paid off.",
@@ -325,10 +325,13 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
           <Faq q="I paid someone outside the app. What now?">
             Tap I paid next to them on Home, or use Settle up. Pick who you paid and the amount. It works for cash, bank transfers or anything else.
           </Faq>
+          <Faq q="I recorded a payment. Why do I still owe it?">
+            A payment counts once the person who got the money confirms it (an admin confirms for someone without the app).
+            Until then Home shows it as waiting, so you don&apos;t pay twice. If they tap Not received, it isn&apos;t
+            counted.
+          </Faq>
           <Faq q="I paid someone days ago and forgot to record it. What now?">
-            Record it with the day you paid. A payment dated before today waits for the person you paid to confirm they got
-            it (an admin confirms for someone without the app), and your balance changes once they do. Until then Home
-            shows it as waiting, so you don&apos;t pay twice. If they tap Not received, it isn&apos;t counted.
+            Record it with the day you paid. It waits to be confirmed like any other payment.
           </Faq>
           <Faq q="I share several groups with the same person. Where's the total?">
             Open Your groups (the group switcher). Across all your groups lists everyone you owe or who owes you, with

@@ -101,11 +101,20 @@ Product decisions Kavi made (don't change without asking):
   nothing else to release. `delete_settlement` / `restore_settlement` RPCs check who (recorder, receiver,
   `settle.record_any`), closed books, and log to `settlement_events`; restore is refused once the same payer paid the same
   receiver again. UI: Payments (delete, Undo toast, "Others" tab, Deleted payments), components/payment-delete.tsx.
-- **Paid earlier** (Kavi, 2026-11-12, migration 20261113): a payment dated before today, recorded by anyone but the
-  receiver, goes to `settlement_claims` (pending, NOT in the ledger) and waits for the receiver to confirm on Home
-  (a guest receiver: anyone with `settle.record_any`, never the recorder). `confirm_settlement_claim` RPC saves it once;
-  a date closed by then is saved today with "paid <date>" in the note. Not received = declined; the recorder can cancel.
+- **The receiver confirms every payment** (Kavi, 2026-12-24; for past dates since 2026-11-12, migration 20261113): a payment
+  recorded by anyone but the receiver goes to `settlement_claims` (pending, NOT in the ledger) and waits for the receiver
+  to confirm on Home. "They paid" (recorded by the receiver) counts at once. A guest receiver: anyone with
+  `settle.record_any` confirms, never the recorder; but when such a person records it dated today, it counts at once (a
+  group with one admin could never pay a guest otherwise). The rule is `needsConfirming` (lib/claim-rule.ts, shared by the
+  form and the action). `confirm_settlement_claim` RPC saves it once; a date closed by then is saved today with
+  "paid <date>" in the note. Not received = declined; the recorder can cancel.
   lib/claims.ts, components/payment-claims.tsx, `decideClaim` in actions/money.ts.
+- **Payment SMS** (Kavi, 2026-12-24, migration 20261224000100): marked as paid -> SMS to the receiver; marked as received
+  (confirmed, or recorded by the receiver) -> SMS to the payer, with what is still open between them. Never to the person
+  who tapped, nothing on "Not received". No SMS fee; counted in `sms_monthly_cap`, credits when prepaid, at most 6 a day
+  from one person to another. `org_settings.payment_sms` (default on, Settings › Bill and SMS), only with SMS on.
+  `payment_sms_logs` gets its row before the send (unique index), so nothing goes out twice. Sent from `after()`:
+  a payment never waits for an SMS. lib/payment-sms.ts, texts in lib/messages.ts, log on Admin › SMS.
 - Dev mode validates instant navigation. A layout's `<Suspense>` doesn't cover client navigations
   between its child pages, so every segment with a layout has its own `loading.tsx`
   (`g/[slug]/` and `g/[slug]/admin/`). Add one when you add a new layout.
@@ -226,6 +235,7 @@ src/lib/
   ledger.ts                  listMembers, getPairs(orgId) (rpc pair_balances), summarize, getLedgerFor
   logins.ts                  PIN login create/update per profile; profileOwnedByOrg (who may reset a PIN)
   sms.ts                     buildWeeklyMessages, sendWeeklySms (per group, monthly cap), Text.lk / Notify.lk senders
+  payment-sms.ts             textReceiver / textPayer: SMS about one payment (marked as paid, marked as received)
   sms-credits.ts             prepaid SMS: chargeSms (free groups always ok) before a send, giveBackCredits after a failed
                              one, creditsLeft, platformSettings, groupTopups
   ops.ts                     /ops reads (ops_group_usage / ops_totals RPCs, counts only) and writes, each logged in ops_audit

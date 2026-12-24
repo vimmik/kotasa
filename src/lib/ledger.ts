@@ -55,7 +55,7 @@ export type SettlementInput = {
 export async function saveSettlement(
   orgId: string,
   s: SettlementInput,
-): Promise<{ status: "saved" | "exists" | "duplicate" | "deleted"; createdAt?: string; error?: undefined } | { error: string }> {
+): Promise<{ id?: string; status: "saved" | "exists" | "duplicate" | "deleted"; createdAt?: string; error?: undefined } | { error: string }> {
   const db = createAdminClient();
   const { data, error } = await db.rpc("record_settlement", {
     p_org: orgId,
@@ -81,8 +81,8 @@ export async function saveSettlement(
     return e ? { error: e.message } : { status: "saved" };
   }
   if (error) return { error: error.message };
-  const row = (data as { status: "saved" | "exists" | "duplicate" | "deleted"; created_at: string }[])[0];
-  return { status: row.status, createdAt: row.created_at };
+  const row = (data as { id: string; status: "saved" | "exists" | "duplicate" | "deleted"; created_at: string }[])[0];
+  return { id: row.id, status: row.status, createdAt: row.created_at };
 }
 
 export type PersonBalance = {

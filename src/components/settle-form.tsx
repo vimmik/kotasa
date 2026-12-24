@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { recordSettlement } from "@/app/actions/money";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/ui";
 import { OrgField } from "@/components/org-field";
+import { needsConfirming } from "@/lib/claim-rule";
 import { fmtDay } from "@/lib/time";
 import { rs } from "@/lib/types";
 import { PayTo } from "@/components/share";
@@ -22,7 +23,7 @@ type Props = {
   closedThrough?: string | null;
   /** bank details of the people you owe, by member id */
   payTo?: Record<string, string>;
-  /** members who have the app (they confirm payments made to them earlier) */
+  /** members who have the app (they confirm payments made to them) */
   hasApp?: string[];
 };
 
@@ -55,9 +56,9 @@ export function SettleForm({ me, isAdmin, people, owes, owed, initial, today, pa
   // Paying someone the balances don't say you owe still counts, but it is often a mix-up.
   const expected = direction === "paid" ? Object.keys(owes) : Object.keys(owed);
   const offList = !between && !!other && !expected.includes(other);
-  // Paid before today and recorded by someone other than the receiver: the receiver confirms it
-  // first (lib/claims.ts). Same rule as needsConfirming on the server.
-  const earlier = !!paidOn && paidOn < today && !!to && to !== me;
+  // Recorded by someone other than the receiver: they confirm it first (same rule as the server).
+  const toHasApp = hasApp.includes(to);
+  const waits = !!to && needsConfirming({ to, by: me, paidOn: paidOn || today, today, toHasApp, byRecordsAny: isAdmin });
   const receiver = name(to).split(" ")[0];
   const modes: [Direction, string][] = [
     ["paid", "I paid someone"],
@@ -176,20 +177,20 @@ export function SettleForm({ me, isAdmin, people, owes, owed, initial, today, pa
           ) : null}
         </div>
       </div>
-      {earlier && (
+      {waits && (
         <p className="rounded-xl bg-info-soft px-3 py-2 text-sm text-info-ink">
-          Paid earlier, so {hasApp.includes(to) ? receiver : `an admin (${receiver} doesn't have the app)`} confirms it
-          first. Balances don&apos;t change until then, so nobody pays twice.
+          {toHasApp ? `${receiver} confirms they got it first.` : `${receiver} doesn't have the app, so an admin confirms it first.`}{" "}
+          Balances don&apos;t change until then.
         </p>
       )}
       <div>
         <label className="label" htmlFor="note">Note (optional)</label>
         <input id="note" name="note" className="input" placeholder="Cash at the office" />
       </div>
-      {/* Reversed, so "Record payment" is the first submit button in the form: Enter sends that one, never "Add anyway". */}
+      {/* Reversed, so the main button is the first submit button in the form: Enter sends that one, never "Add anyway". */}
       <div className="flex flex-col-reverse gap-4">
-        <SubmitButton className="btn-primary w-full" pendingText={earlier ? "Sending…" : "Recording…"}>
-          {earlier ? "Send to confirm" : "Record payment"}
+        <SubmitButton className="btn-primary w-full" pendingText={waits ? "Sending…" : "Recording…"}>
+          {waits ? "Send to confirm" : "Record payment"}
         </SubmitButton>
         {state?.confirm === "duplicate" ? (
           <div role="alert" className="space-y-2.5 rounded-xl bg-amber-soft px-3 py-2.5 text-sm text-amber-ink">

@@ -27,7 +27,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Your mobile number</strong>, if you or a group admin adds it. It&apos;s used for logging in with a
-            PIN and for the weekly SMS. Your PIN is stored only as a secure hash.
+            PIN and for the SMS your group sends (what you owe, reports and payments). Your PIN is stored only as a secure hash.
           </li>
           <li>
             <strong>What you and your groups enter:</strong> expenses, splits, meal orders, payments between people,
@@ -67,7 +67,7 @@ export default function PrivacyPage() {
           <li><strong>Supabase:</strong> the database and sign-in.</li>
           <li><strong>Vercel:</strong> hosting, and the anonymous page-view counts.</li>
           <li><strong>Google:</strong> &ldquo;Sign in with Google&rdquo;.</li>
-          <li><strong>Text.lk:</strong> sends the weekly SMS. It receives the mobile number and the message text.</li>
+          <li><strong>Text.lk:</strong> sends the SMS. It receives the mobile number and the message text.</li>
         </ul>
       </section>
 

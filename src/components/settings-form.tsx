@@ -281,6 +281,15 @@ export function BillingForm({ s, people }: { s: OrgSettings; people: { id: strin
           <b>Really send SMS.</b> When off, sends are logged as a dry run. Nothing is sent or charged.
         </span>
       </label>
+      {s.payment_sms !== undefined && (
+        <label className="flex items-start gap-2 text-sm sm:col-span-3">
+          <input type="checkbox" name="payment_sms" defaultChecked={s.payment_sms} className="mt-0.5 size-4 accent-[var(--brand)]" />
+          <span>
+            <b>Payment SMS.</b> When a payment is marked as paid, the person who got the money gets an SMS. When they mark it
+            as received, the person who paid gets one. No SMS fee is added; they count towards the monthly SMS limit.
+          </span>
+        </label>
+      )}
       {s.report_weekly !== undefined && (
         <fieldset className="grid gap-4 rounded-xl bg-surface-2 p-3 sm:col-span-3 sm:grid-cols-3">
           <legend className="sr-only">Report SMS</legend>

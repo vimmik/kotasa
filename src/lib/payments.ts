@@ -37,7 +37,7 @@ export type MyPayment = {
  * Every payment I made or got in one group, all time, newest first, each with what it paid for.
  * Per person, older amounts are paid off first (walkEntries), so a payment covers the oldest
  * open costs between the two of us; a payment made before the costs covers those that came after.
- * Also my payments still waiting for someone to confirm them ("paid earlier", lib/claims.ts).
+ * Also my payments still waiting for someone to confirm them (lib/claims.ts).
  */
 export async function getMyPayments(orgId: string, me: string): Promise<{ payments: MyPayment[]; waiting: Claim[] }> {
   if (!/^[0-9a-f-]{36}$/.test(me)) return { payments: [], waiting: [] };

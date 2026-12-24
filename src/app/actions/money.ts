@@ -2,11 +2,14 @@
 
 import { refresh } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
+import { after } from "next/server";
 import { can, requireMemberFromForm } from "@/lib/auth";
-import { canDecide, closeClaim, confirmClaim, createClaim, getClaim, needsConfirming } from "@/lib/claims";
+import { needsConfirming } from "@/lib/claim-rule";
+import { canDecide, closeClaim, confirmClaim, createClaim, getClaim } from "@/lib/claims";
 import { closedThrough } from "@/lib/closing";
 import { listMembers, saveSettlement } from "@/lib/ledger";
 import { orgDb } from "@/lib/org-db";
+import { textPayer, textReceiver } from "@/lib/payment-sms";
 import { canDeletePayment, changePayment, findSimilarPayment, getPayment } from "@/lib/payments";
 import { fmtDay, isValidDate, todayColombo } from "@/lib/time";
 import { round2, rs, type ActionState } from "@/lib/types";
@@ -31,8 +34,8 @@ export async function recordSettlement(_: ActionState, f: FormData): Promise<Act
     return { error: "You can only record payments you made or received" };
 
   const db = orgDb(ctx.org.id);
-  const { data: found } = await db.select("members", "id, full_name").in("id", [from, to]).neq("status", "pending");
-  const people = (found ?? []) as { id: string; full_name: string }[];
+  const { data: found } = await db.select("members", "id, full_name, profile_id, status").in("id", [from, to]).neq("status", "pending");
+  const people = (found ?? []) as { id: string; full_name: string; profile_id: string | null; status: string }[];
   if (people.length !== 2) return { error: "Both people must be in this group" };
   const key = str(f, "client_key");
   const allowDuplicate = f.get("allow_duplicate") === "on";
@@ -42,13 +45,17 @@ export async function recordSettlement(_: ActionState, f: FormData): Promise<Act
     return { confirm: "duplicate", message: `${name(from)} paid ${name(to)} ${rs(amount)}, recorded ${ago(createdAt)}.` };
   };
 
-  // Paid earlier: it waits for the person who got the money to confirm it (lib/claims.ts), so a
-  // payment nobody recorded at the time can't be counted on one person's word.
-  if (needsConfirming({ to, paidOn, by: me })) {
+  // Recorded by anyone but the person who got the money: it waits for them to confirm it
+  // (lib/claims.ts), so nobody's debt goes away on the payer's word alone.
+  const receiver = people.find((p) => p.id === to)!;
+  const toHasApp = !!receiver.profile_id && receiver.status === "active";
+  if (needsConfirming({ to, by: me, paidOn, today: todayColombo(), toHasApp, byRecordsAny: can(ctx, "settle.record_any") })) {
     const same = allowDuplicate ? null : await findSimilarPayment(ctx.org.id, { from, to, amount });
     if (same) return similar(same.createdAt);
     const claimed = await createClaim(ctx.org.id, { from, to, amount, paidOn, note, by: me, key: UUID.test(key) ? key : null });
     if (claimed.error) return { error: claimed.error };
+    const ref = claimed.id;
+    if (ref) after(() => textReceiver(ctx, { ref, from, to, amount, paidOn, by: me, waits: true }));
     refresh();
     redirect(`${ctx.base}?claimed=${to}&amt=${amount}`, RedirectType.replace);
   }
@@ -71,6 +78,11 @@ export async function recordSettlement(_: ActionState, f: FormData): Promise<Act
   if (saved.status === "duplicate") return similar(saved.createdAt);
   if (saved.status === "deleted")
     return { error: "This payment was recorded and then deleted. Refresh the page to record a new one, or restore it on Payments." };
+  const ref = saved.status === "saved" ? saved.id : undefined;
+  if (ref) {
+    const payment = { ref, from, to, amount, paidOn, by: me };
+    after(() => Promise.all([textPayer(ctx, payment), textReceiver(ctx, { ...payment, waits: false })]));
+  }
   // "exists": this same form was already saved (a second tap), so just show the result.
   // refresh() drops cached pages (Back would show the old balance); replace takes the filled-in
   // form out of history, so Back can't land on it and send the payment again.
@@ -103,8 +115,13 @@ export async function decideClaim(f: FormData) {
       const people = await listMembers(ctx.org.id, { includeInactive: true });
       const map = new Map(people.map((p) => [p.id, { id: p.id, registered: p.registered, status: p.status }]));
       if (canDecide(claim, me, can(ctx, "settle.record_any"), map)) {
-        if (decision === "confirm") await confirmClaim(ctx.org.id, claim.id, me);
-        else await closeClaim(ctx.org.id, claim.id, me, "declined");
+        if (decision === "confirm") {
+          const ref = await confirmClaim(ctx.org.id, claim.id, me);
+          if (ref)
+            after(() =>
+              textPayer(ctx, { ref, from: claim.from_person, to: claim.to_person, amount: claim.amount, paidOn: claim.paid_on, by: me }),
+            );
+        } else await closeClaim(ctx.org.id, claim.id, me, "declined");
       }
     }
   }

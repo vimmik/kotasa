@@ -7,6 +7,7 @@ import { adminTips, analyse, monthList, type Analysis, type Tip } from "@/lib/in
 import { getPairs, listMembers, type Pair } from "@/lib/ledger";
 import { orgDb } from "@/lib/org-db";
 import { daysBetween } from "@/lib/periods";
+import { sentThisMonth } from "@/lib/sms";
 import { createAdminClient } from "@/lib/supabase/server";
 import { addDays, todayColombo, weekStart } from "@/lib/time";
 import { round2, rs } from "@/lib/types";
@@ -77,7 +78,7 @@ export async function getOverview(ctx: OrgContext): Promise<Overview> {
   const monthAgo = addDays(today, -30);
   const week = weekStart(today);
 
-  const [people, pairs, then, spend, claims, through, payments, pending, weekCount, smsLogs, first] = await Promise.all([
+  const [people, pairs, then, spend, claims, through, payments, pending, weekCount, smsLogs, first, smsSent] = await Promise.all([
     listMembers(org.id, { includeInactive: true }),
     getPairs(org.id),
     netsAt(org.id, monthAgo),
@@ -94,6 +95,7 @@ export async function getOverview(ctx: OrgContext): Promise<Overview> {
     db.select("expenses", "id", { count: "exact", head: true }).gte("expense_date", week).lte("expense_date", today),
     db.select("sms_logs", "status, fee, week_start, created_at").gte("created_at", `${month}-01T00:00:00+05:30`).limit(1000),
     db.select("expenses", "expense_date").order("expense_date").limit(1),
+    sentThisMonth(org.id),
   ]);
 
   const now = nets(pairs);
@@ -154,7 +156,7 @@ export async function getOverview(ctx: OrgContext): Promise<Overview> {
     paymentsThisMonth: { count: paid.count, total: round2(paid.total) },
     sms: {
       enabled: settings.sms_enabled,
-      sentThisMonth: logs.filter((l) => l.status === "sent").length,
+      sentThisMonth: smsSent,
       cap: Number(settings.sms_monthly_cap) || 0,
       feesThisMonth: round2(logs.reduce((s, l) => (l.status === "sent" ? s + Number(l.fee) : s), 0)),
     },
