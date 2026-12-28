@@ -9,6 +9,7 @@ import { LogoMark } from "@/components/brand";
 import { Avatar, Loading } from "@/components/bits";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AnnouncementBanner } from "@/components/announcement-banner";
+import { DevicePrompts } from "@/components/device-prompts";
 import { CreateGroupForm } from "./create-group-form";
 import { AcrossGroups } from "./across-groups";
 
@@ -41,6 +42,7 @@ async function Groups() {
   return (
     <div className="stagger space-y-6">
       <AnnouncementBanner profileId={profile.id} className="" />
+      <DevicePrompts profileId={profile.id} className="" />
       <div>
         <p className="text-sm text-muted">Hi {profile.full_name.split(" ")[0]}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">Your groups</h1>

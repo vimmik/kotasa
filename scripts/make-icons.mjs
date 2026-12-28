@@ -39,6 +39,8 @@ await Promise.all([
   png(tile(), 512, "public/icons/icon-512.png"),
   png(maskable, 512, "public/icons/maskable-512.png"),
   png(tile(0), 180, "src/app/apple-icon.png"),
+  // Android status bar icon for notifications: only the shape counts, so one colour on nothing.
+  png(bare("#ffffff").replace(AMBER, "#ffffff"), 96, "public/icons/badge-96.png"),
   png(tile(), 1024, "public/brand/app-icon-1024.png"),
 ]);
 console.log("icons done");

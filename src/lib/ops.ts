@@ -260,3 +260,38 @@ export async function endAnnouncement(admin: Profile, id: string): Promise<Resul
   await audit(admin, "update.end", null, { announcement: id, title: (data[0] as { title: string }).title });
   return {};
 }
+
+// ---------------- Greeting SMS (lib/campaigns.ts sends them) ----------------
+
+export async function scheduleCampaign(admin: Profile, c: { name: string; message: string; send_at: string }): Promise<Result> {
+  const { data, error } = await createAdminClient()
+    .from("sms_campaigns")
+    .insert({ ...c, created_by: admin.id })
+    .select("id")
+    .single();
+  if (error?.code === "23505") return { error: "A greeting is already waiting. Cancel it first." };
+  if (error) return { error: "Couldn't schedule it. Try again." };
+  await audit(admin, "greeting.schedule", null, { campaign: (data as { id: string }).id, name: c.name, send_at: c.send_at });
+  return {};
+}
+
+/** Stop a greeting: anyone who didn't get it yet won't. */
+export async function cancelCampaign(admin: Profile, id: string): Promise<Result> {
+  const { data, error } = await createAdminClient()
+    .from("sms_campaigns")
+    .update({ status: "cancelled" })
+    .eq("id", id)
+    .eq("status", "scheduled")
+    .select("name");
+  if (error || !data?.length) return { error: "That greeting already finished or was cancelled" };
+  await audit(admin, "greeting.cancel", null, { campaign: id, name: (data[0] as { name: string }).name });
+  return {};
+}
+
+/** Someone asked for no more greetings. Their group's bill SMS is not affected. */
+export async function addGreetingOptout(admin: Profile, phone: string): Promise<Result> {
+  const { error } = await createAdminClient().from("sms_greeting_optouts").upsert({ phone }, { onConflict: "phone" });
+  if (error) return { error: "Couldn't save that. Try again." };
+  await audit(admin, "greeting.optout", null, { phone_ends: phone.slice(-3) });
+  return {};
+}

@@ -9,6 +9,7 @@ import { MeBottomNav, MeTopNav } from "@/components/app-nav";
 import { GroupSwitcher } from "@/components/group-switcher";
 import { Loading } from "@/components/bits";
 import { AnnouncementBanner } from "@/components/announcement-banner";
+import { DevicePrompts } from "@/components/device-prompts";
 
 export const metadata: Metadata = { title: { template: "%s · Me", default: "Me" } };
 
@@ -65,6 +66,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
       </header>
       <main id="main" className="mx-auto max-w-5xl px-4 pt-5 pb-28 md:pb-12">
         <AnnouncementBanner profileId={me.profile.id} />
+        <DevicePrompts profileId={me.profile.id} />
         {children}
       </main>
       <MeBottomNav />

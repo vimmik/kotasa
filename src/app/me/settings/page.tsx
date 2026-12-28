@@ -6,10 +6,12 @@ import { appUrl } from "@/lib/brand";
 import { connectedApps, type ConnectedApp } from "@/lib/mcp/grants";
 import { loginMethods } from "@/lib/logins";
 import { displayPhone } from "@/lib/phone";
+import { pushKey } from "@/lib/push";
 import { getGroupFeeds, getMe } from "@/lib/personal";
 import type { Profile } from "@/lib/types";
 import { CopyLink, PayDetailsForm, PinForm } from "@/components/account-forms";
 import { AiConnectButtons } from "@/components/ai-connect";
+import { DeviceSettings } from "@/components/app-device";
 import { PageHeader } from "@/components/bits";
 import { ConnectPhoneForm } from "@/components/sign-in-forms";
 import { ConnectGoogle } from "@/components/google-button";
@@ -48,6 +50,8 @@ export default async function MeSettings({ searchParams }: PageProps<"/me/settin
       )}
 
       <MoneySettingsForm currency={currency} income={profile.monthly_income} payday={profile.payday} />
+
+      <DeviceSettings profileId={profile.id} vapidKey={pushKey()} />
 
       <SignInCard profile={profile} methods={methods} />
 

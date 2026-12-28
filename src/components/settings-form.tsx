@@ -286,7 +286,8 @@ export function BillingForm({ s, people }: { s: OrgSettings; people: { id: strin
           <input type="checkbox" name="payment_sms" defaultChecked={s.payment_sms} className="mt-0.5 size-4 accent-[var(--brand)]" />
           <span>
             <b>Payment SMS.</b> When a payment is marked as paid, the person who got the money gets an SMS. When they mark it
-            as received or not received, the person who paid gets one. No SMS fee is added; they count towards the monthly SMS limit.
+            as received or not received, the person who paid gets one. People who turned notifications on get a
+            notification instead of the SMS. No SMS fee is added; they count towards the monthly SMS limit.
           </span>
         </label>
       )}

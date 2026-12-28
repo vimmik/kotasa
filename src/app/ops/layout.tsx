@@ -19,6 +19,7 @@ const LINKS: AdminLink[] = [
   { href: "/ops/groups", label: "Groups" },
   { href: "/ops/topups", label: "Credit requests" },
   { href: "/ops/updates", label: "Updates" },
+  { href: "/ops/greetings", label: "Greetings" },
   { href: "/ops/settings", label: "Settings" },
   { href: "/ops/log", label: "Log" },
 ];

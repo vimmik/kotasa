@@ -437,6 +437,37 @@ p {
   }
 }
 
+/* ---------- New Year (components/new-year-scene.tsx), 1 to 5 January ---------- */
+.ny-night {
+  background:
+    radial-gradient(circle at 18% 24%, rgb(242 163 58 / 0.4), transparent 34%),
+    radial-gradient(circle at 84% 18%, rgb(53 195 159 / 0.45), transparent 38%),
+    #07130f;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ny-bulb {
+    animation: ny-twinkle 2.8s ease-in-out infinite;
+  }
+  .ny-whole {
+    animation: ny-whole 700ms var(--ease-out-soft) both;
+  }
+  .ny-hint,
+  .ny-plate {
+    animation: rise 420ms var(--ease-out-soft) 600ms both;
+  }
+}
+@keyframes ny-twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes ny-whole {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.6);
+  }
+}
+
 @media print {
   /* Paper is always light, whatever the theme. */
   :root,

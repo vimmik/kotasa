@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { groupsWithAutoClose, groupsWithSmsOn } from "@/lib/accounts";
+import { runDueCampaign } from "@/lib/campaigns";
 import { closeBooks, closedThrough } from "@/lib/closing";
 import { isReportTime, sendReportSms, type ReportRunSummary } from "@/lib/report-sms";
 import { isSmsDay, sendWeeklySms, type SmsRunSummary } from "@/lib/sms";
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  const started = Date.now();
   const now = nowColombo();
   const force = request.nextUrl.searchParams.get("force") === "1";
   const week = weekStart(now.date);
@@ -62,5 +64,13 @@ export async function GET(request: NextRequest) {
       }
     }
   }
-  return NextResponse.json({ ok: true, week, groups: results, closed, reports });
+  // A greeting from Kotasa (/ops › Greetings), last so it never holds up a bill. Whatever doesn't fit
+  // in this run goes out in the next one.
+  let greeting: Awaited<ReturnType<typeof runDueCampaign>> | string = null;
+  try {
+    greeting = await runDueCampaign(started + 240_000);
+  } catch (e) {
+    greeting = `error: ${String(e).slice(0, 200)}`;
+  }
+  return NextResponse.json({ ok: true, week, groups: results, closed, reports, greeting });
 }
