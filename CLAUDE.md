@@ -55,6 +55,22 @@ Product decisions Kavi made (don't change without asking):
   details or Me data. Credit requests, give/take credits, prepaid on/off, settings, an audit log (`ops_audit`) and
   **Updates**: an in-app banner for every account (`announcements`) on Groups, group pages and Me, until each person
   closes it (`announcement_dismissals`); only the newest live one shows.
+- **Notifications** (Kavi, 2026-12-28, migration 20261228000000): web push for signed-in people who turn them on
+  (lib/push.ts, public/sw.js; env `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY`, without them the feature is hidden).
+  **Payments: a notification instead of the SMS**; the SMS only goes to people without a working device (guests, not turned
+  on, every device dead). Payment notifications ignore the group's SMS settings (free); logged in `payment_sms_logs` as
+  `pushed`, never counted as SMS. **Weekly / monthly (balance + reports): SMS and notification both**, only for groups with
+  SMS on, once per person and period (`push_logs`). `push_subscriptions` = one row per device; logging out removes the
+  device's row (cookie `kotasa_push`). Only real push hosts are accepted (lib/push-rule.ts), since our server calls them.
+- **Install card** (same date): components/app-device.tsx, on Me, Groups and group pages while not installed (Chrome's
+  install box, or the Add to Home Screen steps on iOS), then the "turn on notifications" card. Closing hides a card for
+  14 days; Me › Settings and Account always have both. iOS only allows notifications in the installed app.
+- **Greeting SMS** (same date): /ops › Greetings, one SMS per mobile number in Kotasa, guests included, paid by Vimmik (no
+  group credits, cap or fee). Nothing goes out until Kavi schedules it there; the hourly cron sends it (lib/campaigns.ts).
+  Each row is claimed before its SMS, so nobody gets it twice. Opt-outs: `sms_greeting_optouts`.
+- **New Year decorations**: 1 to 5 Jan 2027 Colombo time (lib/season.ts), on every page; preview any day with `?newyear=1`.
+  Falling logo shares, four fill a plate, a full plate = fireworks writing the year (components/new-year-scene.tsx,
+  lib/new-year-canvas.ts). It never takes a tap from a button; reduced motion = no movement; each person can turn it off.
 - **Bank details:** a person's `profiles.pay_details` (all groups) or `members.pay_details` (one group, overrides).
   Shown only to people who owe them: Home, settle page, bill link, and in `{owe_lines}` of the SMS
   (`payDetailsFor`, lib/pay-details.ts). Edited in Me › Settings and the group's Account page. An admin
@@ -236,6 +252,8 @@ src/lib/
   logins.ts                  PIN login create/update per profile; profileOwnedByOrg (who may reset a PIN)
   sms.ts                     buildWeeklyMessages, sendWeeklySms (per group, monthly cap), Text.lk / Notify.lk senders
   payment-sms.ts             textReceiver / textPayer / textDeclined: SMS about one payment (marked as paid, received, not received)
+  push.ts                    pushTo (all of a person's devices, true = delivered to at least one), pushOnce (periodic)
+  campaigns.ts, greeting.ts  greeting SMS: queue + send (runDueCampaign), and the pure text / audience rules
   sms-credits.ts             prepaid SMS: chargeSms (free groups always ok) before a send, giveBackCredits after a failed
                              one, creditsLeft, platformSettings, groupTopups
   ops.ts                     /ops reads (ops_group_usage / ops_totals RPCs, counts only) and writes, each logged in ops_audit
@@ -382,7 +400,7 @@ billing day. The SMS fee is skipped for a week whose last day is closed.
 npm run dev
 npx next typegen && npx tsc --noEmit   # type-check
 npx eslint src
-npm test                                # SQL tests: real migrations in in-memory Postgres (PGlite), tests/
+npm test                                # real migrations in in-memory Postgres (PGlite); tests/fake-app.mjs runs src/lib against it
 npm run build
 node scripts/make-icons.mjs             # after changing the logo
 ```

@@ -9,7 +9,7 @@ const mail = `mailto:${BRAND.contactEmail}`;
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="11 October 2026">
+    <LegalPage title="Privacy policy" updated="28 December 2026">
       <section>
         <p>
           {BRAND.name} helps groups share costs and helps you keep your own budget. It is built and run by{" "}
@@ -27,7 +27,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Your mobile number</strong>, if you or a group admin adds it. It&apos;s used for logging in with a
-            PIN and for the SMS your group sends (what you owe, reports and payments). Your PIN is stored only as a secure hash.
+            PIN and for the SMS your group sends (what you owe, reports and payments). We may also send a
+            short greeting from Kotasa, such as at New Year. Your PIN is stored only as a secure hash.
           </li>
           <li>
             <strong>What you and your groups enter:</strong> expenses, splits, meal orders, payments between people,
@@ -36,6 +37,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Me, your personal space:</strong> your budgets, your spending, and your take-home pay and payday if
             you add them.
+          </li>
+          <li>
+            <strong>Notifications</strong>, if you turn them on: the address your browser gives us for that device. It&apos;s
+            deleted when you turn them off or log out.
           </li>
           <li>
             <strong>Technical data:</strong> a sign-in cookie that keeps you logged in, your theme choice (saved in your
@@ -68,6 +73,10 @@ export default function PrivacyPage() {
           <li><strong>Vercel:</strong> hosting, and the anonymous page-view counts.</li>
           <li><strong>Google:</strong> &ldquo;Sign in with Google&rdquo;.</li>
           <li><strong>Text.lk:</strong> sends the SMS. It receives the mobile number and the message text.</li>
+          <li>
+            <strong>Your browser&apos;s notification service</strong> (Google, Apple, Mozilla or Microsoft): delivers
+            notifications you turned on. The text is encrypted, so it can&apos;t read it.
+          </li>
         </ul>
       </section>
 
@@ -84,6 +93,9 @@ export default function PrivacyPage() {
         <ul>
           <li>You can change your name, currency, pay and categories in Me › Settings, and delete your own entries.</li>
           <li>You can switch off the weekly SMS by asking your group admin.</li>
+          <li>
+            To stop greetings from Kotasa, email <a href={mail}>{BRAND.contactEmail}</a> with your mobile number.
+          </li>
           <li>
             To get a copy of your data, or to have your account and your Me data deleted, email{" "}
             <a href={mail}>{BRAND.contactEmail}</a> from the address you sign in with. We reply within 30 days.

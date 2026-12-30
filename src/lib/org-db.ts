@@ -26,6 +26,7 @@ type OrgTable =
   | "sms_logs"
   | "report_sms_logs"
   | "payment_sms_logs"
+  | "push_logs"
   | "receipt_scans"
   | "sms_topups"
   | "sms_credit_entries"

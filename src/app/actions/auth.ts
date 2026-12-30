@@ -1,5 +1,6 @@
 "use server";
 
+import { removePushAction } from "@/app/actions/push";
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -180,6 +181,7 @@ export async function connectPhoneAccount(_: ActionState, form: FormData): Promi
 }
 
 export async function logout() {
+  await removePushAction(); // this device stops getting this person's notifications
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");

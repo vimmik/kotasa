@@ -7,6 +7,8 @@ import { getRoles } from "@/lib/org-config";
 import { appUrl } from "@/lib/brand";
 import { displayPhone } from "@/lib/phone";
 import { logout } from "@/app/actions/auth";
+import { pushKey } from "@/lib/push";
+import { DeviceSettings } from "@/components/app-device";
 import { Avatar } from "@/components/bits";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CopyLink, LeaveGroupForm, PayDetailsForm, PinForm } from "@/components/account-forms";
@@ -67,6 +69,8 @@ export default async function AccountPage(props: PageProps<"/g/[slug]/account">)
           <span className="text-sm text-muted">A quick guide to splitting, settling and the weekly SMS</span>
         </span>
       </Link>
+
+      <DeviceSettings profileId={profile.id} vapidKey={pushKey()} />
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Appearance</h2>

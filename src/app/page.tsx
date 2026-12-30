@@ -87,7 +87,7 @@ function Hero() {
             I have an account
           </Link>
         </div>
-        <p className="mt-4 text-xs text-muted">Sign up with Google. Works in your browser, nothing to install.</p>
+        <p className="mt-4 text-xs text-muted">Sign up with Google. Works in your browser, and installs on your phone like an app.</p>
       </div>
 
       <PhonePreview />

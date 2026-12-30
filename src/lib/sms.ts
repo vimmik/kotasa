@@ -4,9 +4,13 @@ import { orgDb } from "@/lib/org-db";
 import { getPairs, listMembers, summarize } from "@/lib/ledger";
 import { appUrl, BRAND } from "@/lib/brand";
 import { payDetailsFor } from "@/lib/pay-details";
+import { pushOnce } from "@/lib/push";
 import { chargeSms, giveBackCredits } from "@/lib/sms-credits";
+import { isUnicode, smsParts } from "@/lib/sms-parts";
 import { addDays, daysInMonth, fmtDay, fmtMonth, fmtWeek, isoWeekday, todayColombo } from "@/lib/time";
 import { round2, type Org, type OrgSettings, type SmsFrequency } from "@/lib/types";
+
+export { smsParts };
 
 /** What the SMS functions need to know about a group. */
 export type SmsGroup = { org: Org; settings: OrgSettings };
@@ -26,15 +30,6 @@ export function sendSms(to94: string, message: string): Promise<SendResult> {
     return Promise.resolve({ ok: false, response: `Message is ${message.length} characters; the limit is ${SMS_MAX_CHARS}` });
   }
   return smsProvider() === "notifylk" ? sendViaNotifyLk(to94, message) : sendViaTextLk(to94, message);
-}
-
-/** Sinhala/Tamil names or emoji need unicode mode. */
-const isUnicode = (message: string) => /[^\x00-\x7F]/.test(message);
-
-/** How many SMS a message is billed as: 160 chars fit in one, longer ones go in 153-char parts (70/67 in unicode). */
-export function smsParts(message: string) {
-  const [single, part] = isUnicode(message) ? [70, 67] : [160, 153];
-  return message.length <= single ? 1 : Math.ceil(message.length / part);
 }
 
 async function readResult(res: Response): Promise<SendResult> {
@@ -158,6 +153,10 @@ export type SmsPreview = {
   alreadySent: boolean;
   message: string;
   whatsappMessage: string;
+  /** set when they have the app: the notification that goes with the SMS */
+  profileId: string | null;
+  /** "Rs.1,200 to Kavi, Rs.300 to Mahesh", without the SMS fee */
+  owes: string;
 };
 
 /**
@@ -224,6 +223,8 @@ export async function buildWeeklyMessages(weekStart: string, g: SmsGroup): Promi
       message: render(fee),
       // WhatsApp is free, so no SMS fee in that message.
       whatsappMessage: render(0),
+      profileId: p.profile_id,
+      owes: b.owes.map((o) => `Rs.${n(o.amount)} to ${names.get(o.personId) ?? "?"}`).join(", "),
     };
   });
 }
@@ -236,6 +237,8 @@ export type SmsRunSummary = {
   capped: number;
   /** not sent: the group pays with credits and has none left */
   noCredits: number;
+  /** notifications that went out next to the SMS */
+  pushed: number;
 };
 
 /** SMS actually sent by this group so far this calendar month (Colombo time), report and payment SMS included. */
@@ -267,25 +270,49 @@ export async function sendWeeklySms(opts: {
   const { org, settings } = group;
   const db = orgDb(org.id);
   const previews = await buildWeeklyMessages(weekStart, group);
-  const summary: SmsRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0, noCredits: 0 };
+  const summary: SmsRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0, noCredits: 0, pushed: 0 };
   // Safety net while SMS is free to groups: never send more than the monthly cap.
   let budgetLeft = settings.sms_enabled ? settings.sms_monthly_cap - (await sentThisMonth(org.id)) : Infinity;
+
+  const period = currentPeriod(smsFrequency(settings), weekStart);
+  const pushKey = `balance:${period.since?.slice(0, 10) ?? weekStart}`;
 
   for (const p of previews) {
     if (memberIds ? !memberIds.includes(p.personId) : p.alreadySent || p.totalOwe <= 0) {
       if (!memberIds) summary.skipped++;
       continue;
     }
+    // People with the app get a notification too, next to the SMS (and without a number, instead of it).
+    const status = await smsOne(p);
+    if (!settings.sms_enabled) continue;
+    const fee = status === "sent" && p.fee ? ` + Rs.${n(p.fee)} SMS fee` : "";
+    const pushed = await pushOnce(
+      org.id,
+      { id: p.personId, profileId: p.profileId },
+      pushKey,
+      {
+        title: `${org.name}: ${p.totalOwe > 0 ? `you owe Rs.${n(p.totalOwe)}` : "you're all settled"}`,
+        body: `${p.owes || "Nothing to pay"}${fee}`,
+        url: `/g/${org.slug}`,
+      },
+      trigger === "manual",
+    );
+    if (pushed) summary.pushed++;
+  }
+  return summary;
+
+  /** Send one person's SMS, log it and count it. Null = no SMS went out and nothing was logged. */
+  async function smsOne(p: SmsPreview) {
     if (!p.phone) {
       summary.skipped++;
-      continue;
+      return null;
     }
 
     let status: "sent" | "failed" | "dry_run";
     let response: string;
     if (settings.sms_enabled && budgetLeft <= 0) {
       summary.capped++;
-      continue;
+      return null;
     }
     if (!settings.sms_enabled) {
       status = "dry_run";
@@ -295,7 +322,7 @@ export async function sendWeeklySms(opts: {
       const charge = await chargeSms(org, settings, smsParts(p.message), "Balance SMS");
       if (!charge.ok) {
         summary.noCredits++;
-        continue;
+        return null;
       }
       const res = await sendSms(p.phone, p.message);
       status = res.ok ? "sent" : "failed";
@@ -318,6 +345,6 @@ export async function sendWeeklySms(opts: {
     if (status === "sent") summary.sent++;
     else if (status === "failed") summary.failed++;
     else summary.dryRun++;
+    return status;
   }
-  return summary;
 }

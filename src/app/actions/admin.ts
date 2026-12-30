@@ -266,6 +266,7 @@ export async function sendSmsNow(_: ActionState, f: FormData): Promise<ActionSta
   refresh();
   const parts = [
     s.sent && `${s.sent} sent`,
+    s.pushed && `${s.pushed} got a notification too`,
     s.dryRun && `${s.dryRun} dry run (SMS is off in Settings)`,
     s.failed && `${s.failed} failed`,
     s.skipped && `${s.skipped} skipped (no mobile number)`,
@@ -288,6 +289,7 @@ export async function sendReportSmsNow(_: ActionState, f: FormData): Promise<Act
   refresh();
   const parts = [
     s.sent && `${s.sent} sent`,
+    s.pushed && `${s.pushed} got a notification too`,
     s.dryRun && `${s.dryRun} dry run (SMS is off in Settings)`,
     s.failed && `${s.failed} failed`,
     s.skipped && `${s.skipped} skipped (already sent, or no mobile number)`,

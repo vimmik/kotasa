@@ -313,6 +313,11 @@ export default async function GuidePage(props: PageProps<"/g/[slug]/guide">) {
             is settled or still open (and with whom), your payments, and what to settle now. Switch to Whole group for
             everything the group spent. Download PDF saves either one as a PDF.
           </Faq>
+          <Faq q="Can I install Kotasa and get notifications?">
+            Yes. Tap Install at the top of the app, or go to Account › App and notifications. On an iPhone, install it from
+            the Share menu first, then turn notifications on inside the app. With them on, payments come as a notification
+            instead of an SMS. Weekly and monthly messages come as both. Logging out stops them on that device.
+          </Faq>
           <Faq q="Will I get my report by SMS?">
             If your group turns it on, everyone who had something that week gets an SMS with a link to their own weekly
             report (and a PDF), and another one on the last day of the month for the whole month. No app or login needed,

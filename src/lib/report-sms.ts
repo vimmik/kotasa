@@ -7,6 +7,7 @@ import { getPairs, listMembers, summarize } from "@/lib/ledger";
 import { appUrl, BRAND } from "@/lib/brand";
 import { orgDb } from "@/lib/org-db";
 import { readAll } from "@/lib/paged";
+import { pushOnce } from "@/lib/push";
 import { sendSms, sentThisMonth, SMS_MAX_CHARS, smsParts, type SmsGroup } from "@/lib/sms";
 import { chargeSms, giveBackCredits } from "@/lib/sms-credits";
 import { addDays, daysInMonth, fmtMonth, fmtWeek, isoWeekday, weekStart } from "@/lib/time";
@@ -47,6 +48,9 @@ export type ReportPreview = {
   share: number;
   alreadySent: boolean;
   message: string;
+  /** set when they have the app: the notification that goes with the SMS */
+  profileId: string | null;
+  pushText: string;
 };
 
 const n = (x: number) => round2(x).toLocaleString("en-LK");
@@ -109,7 +113,7 @@ export async function buildReportMessages(g: SmsGroup, kind: ReportKind, date: s
         b.net < -0.004 ? `You owe Rs.${n(-b.net)} now.` : b.net > 0.004 ? `You're owed Rs.${n(b.net)}.` : "You're all settled.";
       let message = `${BRAND.name}: Hi ${m.full_name.split(" ")[0]}, your ${org.name} ${p.label}: your share Rs.${n(mine)}. ${now} Details + PDF: ${appUrl()}/b/${m.view_token}/report?${p.query}`;
       if (message.length > SMS_MAX_CHARS) message = `${BRAND.name}: your ${org.name} ${p.label}: ${appUrl()}/b/${m.view_token}/report?${p.query}`;
-      return { personId: m.id, name: m.full_name, phone: m.phone, share: mine, alreadySent: sentTo.has(m.id), message };
+      return { personId: m.id, name: m.full_name, phone: m.phone, share: mine, alreadySent: sentTo.has(m.id), message, profileId: m.profile_id, pushText: `Your share: Rs.${n(mine)}. ${now}` };
     });
 }
 
@@ -121,6 +125,8 @@ export type ReportRunSummary = {
   capped: number;
   /** not sent: the group pays with credits and has none left */
   noCredits: number;
+  /** notifications that went out next to the SMS */
+  pushed: number;
 };
 
 /** Send this period's report SMS to everyone due one (or to `memberIds`). Never adds an SMS fee. */
@@ -135,7 +141,7 @@ export async function sendReportSms(opts: {
   const { org, settings } = group;
   const p = reportPeriodFor(kind, date);
   const previews = await buildReportMessages(group, kind, date);
-  const summary: ReportRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0, noCredits: 0 };
+  const summary: ReportRunSummary = { sent: 0, failed: 0, dryRun: 0, skipped: 0, capped: 0, noCredits: 0, pushed: 0 };
   let budgetLeft = settings.sms_enabled ? settings.sms_monthly_cap - (await sentThisMonth(org.id)) : Infinity;
 
   for (const r of previews) {
@@ -145,13 +151,27 @@ export async function sendReportSms(opts: {
       summary.skipped++;
       continue;
     }
+    await smsOne(r);
+    if (!settings.sms_enabled) continue;
+    const pushed = await pushOnce(
+      org.id,
+      { id: r.personId, profileId: r.profileId },
+      `report:${kind}:${p.start}`,
+      { title: `Your ${org.name} ${p.label}`, body: r.pushText, url: `/g/${org.slug}/report?${p.query}` },
+      trigger === "manual",
+    );
+    if (pushed) summary.pushed++;
+  }
+  return summary;
+
+  async function smsOne(r: ReportPreview) {
     if (!r.phone) {
       summary.skipped++;
-      continue;
+      return;
     }
     if (settings.sms_enabled && budgetLeft <= 0) {
       summary.capped++;
-      continue;
+      return;
     }
     let status: "sent" | "failed" | "dry_run" = "dry_run";
     let response = "SMS sending is OFF in settings (dry run)";
@@ -161,7 +181,7 @@ export async function sendReportSms(opts: {
       const charge = await chargeSms(org, settings, smsParts(r.message), "Report SMS");
       if (!charge.ok) {
         summary.noCredits++;
-        continue;
+        return;
       }
       taken = charge.taken;
       const res = await sendSms(r.phone, r.message);
@@ -183,11 +203,10 @@ export async function sendReportSms(opts: {
     // A second "sent" row for the same period is refused by the unique index: count it once.
     if (error && status === "sent") {
       summary.skipped++;
-      continue;
+      return;
     }
     if (status === "sent") summary.sent++;
     else if (status === "failed") summary.failed++;
     else summary.dryRun++;
   }
-  return summary;
 }

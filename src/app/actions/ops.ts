@@ -2,14 +2,21 @@
 
 import { refresh } from "next/cache";
 import {
+  addGreetingOptout,
+  cancelCampaign,
   createAnnouncement,
   decideTopup,
   endAnnouncement,
   giveCredits,
   opsAdmin,
   savePlatformSettings,
+  scheduleCampaign,
   setPrepaid,
 } from "@/lib/ops";
+import { appUrl } from "@/lib/brand";
+import { renderGreeting } from "@/lib/greeting";
+import { normalizePhone } from "@/lib/phone";
+import { sendSms } from "@/lib/sms";
 import { linkKind } from "@/lib/announcements";
 import type { ActionState } from "@/lib/types";
 
@@ -99,4 +106,55 @@ export async function endAnnouncementAction(_: ActionState, f: FormData): Promis
   const id = str(f, "id");
   if (!UUID.test(id)) return { error: "That update doesn't exist" };
   return done(await endAnnouncement(admin, id), "Ended");
+}
+
+// ---------------- Greeting SMS ----------------
+
+const readGreeting = (f: FormData): { message: string } | { error: string } => {
+  const message = str(f, "message").replace(/\r\n/g, "\n");
+  if (!message) return { error: "Write the message" };
+  if (message.length > 400) return { error: "Keep the message under 400 characters" };
+  return { message };
+};
+
+/** The greeting to the platform admin's own number only, exactly as people will get it. */
+export async function testGreetingAction(_: ActionState, f: FormData): Promise<ActionState> {
+  const admin = await opsAdmin();
+  if (!admin) return NOT_ALLOWED;
+  const g = readGreeting(f);
+  if ("error" in g) return g;
+  if (!admin.phone) return { error: "Your account has no mobile number. Add one in Me › Settings first." };
+  const res = await sendSms(admin.phone, renderGreeting(g.message, { name: admin.full_name, link: appUrl() }));
+  return res.ok ? { ok: true, message: "Test sent to your number" } : { error: `The SMS provider said no: ${res.response}` };
+}
+
+export async function scheduleGreetingAction(_: ActionState, f: FormData): Promise<ActionState> {
+  const admin = await opsAdmin();
+  if (!admin) return NOT_ALLOWED;
+  const g = readGreeting(f);
+  if ("error" in g) return g;
+  const name = str(f, "name");
+  if (!name || name.length > 60) return { error: "Give the greeting a name (up to 60 characters)" };
+  const at = str(f, "send_at");
+  const when = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) ? Date.parse(`${at}:00+05:30`) : NaN;
+  if (Number.isNaN(when)) return { error: "Pick a date and time" };
+  if (when < Date.now() - 3600_000) return { error: "That time has passed. Pick a later one." };
+  const r = await scheduleCampaign(admin, { name, message: g.message, send_at: new Date(when).toISOString() });
+  return done(r, "Scheduled. It goes out by itself at that time.");
+}
+
+export async function cancelGreetingAction(_: ActionState, f: FormData): Promise<ActionState> {
+  const admin = await opsAdmin();
+  if (!admin) return NOT_ALLOWED;
+  const id = str(f, "id");
+  if (!UUID.test(id)) return { error: "That greeting doesn't exist" };
+  return done(await cancelCampaign(admin, id), "Cancelled");
+}
+
+export async function greetingOptoutAction(_: ActionState, f: FormData): Promise<ActionState> {
+  const admin = await opsAdmin();
+  if (!admin) return NOT_ALLOWED;
+  const phone = normalizePhone(str(f, "phone"));
+  if (!phone) return { error: "Enter a mobile number like 0771234567" };
+  return done(await addGreetingOptout(admin, phone), "Saved. That number gets no more greetings.");
 }
